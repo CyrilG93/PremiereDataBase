@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installation script for Data Base extension - macOS
+# Install the Data Base extension on macOS.
 
 EXTENSION_NAME="com.database.premiere"
 SOURCE_DIR="$(dirname "$0")"

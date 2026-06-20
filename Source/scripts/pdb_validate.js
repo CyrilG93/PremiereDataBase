@@ -10,6 +10,7 @@ const sourceRoot = path.resolve(__dirname, '..');
 const packageJsonPath = path.join(sourceRoot, 'package.json');
 const manifestPath = path.join(sourceRoot, 'CSXS', 'manifest.xml');
 const readmePath = path.resolve(sourceRoot, '..', 'README.md');
+const macInstallerPath = path.join(sourceRoot, 'install_macos.sh');
 const filesToParse = [
     path.join(sourceRoot, 'client', 'js', 'main.js'),
     path.join(sourceRoot, 'client', 'js', 'fileOperations.js'),
@@ -180,6 +181,19 @@ function validatePercentPathImport() {
         }
     } catch (error) {
         failures.push(`File-backed import validation failed: ${error.message}`);
+    }
+}
+
+// Reject CRLF in the macOS installer because it corrupts the bash shebang.
+function validateMacInstallerLineEndings() {
+    const installer = readText(macInstallerPath);
+
+    if (!installer.startsWith('#!/bin/bash\n')) {
+        failures.push('macOS installer must start with a LF-only #!/bin/bash shebang.');
+    }
+
+    if (installer.includes('\r')) {
+        failures.push('macOS installer must use LF line endings only.');
     }
 }
 
@@ -375,6 +389,7 @@ function validateDebugPanelLayout() {
 // Run all local validations and exit with a CI-friendly status code.
 filesToParse.forEach(validateScriptSyntax);
 validateVersionConsistency();
+validateMacInstallerLineEndings();
 validateHtmlHooks();
 validatePlaybackVolumeControl();
 validatePercentPathImport();

@@ -1,0 +1,2 @@
+# Keep macOS and Unix installers executable by preserving Unix line endings.
+*.sh text eol=lf
