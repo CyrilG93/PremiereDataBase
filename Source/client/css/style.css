@@ -424,9 +424,37 @@ main {
 
 .view-toggle {
     display: flex;
+    align-items: center;
+    gap: var(--spacing-xs);
     background: var(--bg-secondary);
     border-radius: var(--radius-sm);
     padding: 2px;
+}
+
+/* Keep size and volume controls compact while making their purpose visible. */
+.toolbar-slider {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--text-muted);
+}
+
+.toolbar-slider svg {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 auto;
+}
+
+.toolbar-slider input[type="range"] {
+    width: 70px;
+    margin: 0;
+}
+
+.divider-vertical {
+    width: 1px;
+    height: 20px;
+    margin: 0 4px;
+    background: var(--border);
 }
 
 .view-btn {

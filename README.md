@@ -2,7 +2,7 @@
 
 A powerful media database browser extension for Adobe Premiere Pro. Organize, search, and import media files from one or more database folders directly into your Premiere Pro projects.
 
-![Version](https://img.shields.io/badge/version-1.7.9-blue)
+![Version](https://img.shields.io/badge/version-1.7.10-blue)
 ![Premiere Pro](https://img.shields.io/badge/Premiere%20Pro-2023%2B-purple)
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)
 
@@ -70,6 +70,7 @@ A powerful media database browser extension for Adobe Premiere Pro. Organize, se
 
 ### 🎵 Audio Preview & Waveforms
 - **Interactive Waveforms**: High-quality visual representation of audio and video files
+- **Playback Volume**: Adjust audio and video preview volume from the toolbar
 - **List View Waveforms**: Full waveforms for audio/video files with seek-on-click
 - **Gallery View Waveforms**: Compact waveforms under thumbnails with play/pause button
 - **Waveform Toggle**: Quick toolbar button to show/hide waveforms

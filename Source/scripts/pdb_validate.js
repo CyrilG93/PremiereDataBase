@@ -20,7 +20,9 @@ const requiredHtmlHooks = [
     'addDatabaseRootBtn',
     'newFolderBtn',
     'addToDbBtn',
-    'addSingleImportToTimeline'
+    'addSingleImportToTimeline',
+    'sizeSlider',
+    'volumeSlider'
 ];
 const failures = [];
 
@@ -179,6 +181,24 @@ function validatePercentPathImport() {
     } catch (error) {
         failures.push(`File-backed import validation failed: ${error.message}`);
     }
+}
+
+// Ensure the shared volume control remains connected to every media backend.
+function validatePlaybackVolumeControl() {
+    const mainScript = readText(path.join(sourceRoot, 'client', 'js', 'main.js'));
+    const requiredVolumeHooks = [
+        'playbackVolume: 50',
+        'function pdb_applyPlaybackVolume',
+        'ws.setVolume(settings.playbackVolume / 100)',
+        'videoEl.volume = settings.playbackVolume / 100',
+        "getElementById('volumeSlider').addEventListener('input'"
+    ];
+
+    requiredVolumeHooks.forEach((hook) => {
+        if (!mainScript.includes(hook)) {
+            failures.push(`Missing playback volume integration: ${hook}`);
+        }
+    });
 }
 
 // Keep the client-side recovery path present so raw CEP failures are not parsed as JSON.
@@ -356,6 +376,7 @@ function validateDebugPanelLayout() {
 filesToParse.forEach(validateScriptSyntax);
 validateVersionConsistency();
 validateHtmlHooks();
+validatePlaybackVolumeControl();
 validatePercentPathImport();
 validateImportBridgeRecovery();
 validateTimelineInsertion();

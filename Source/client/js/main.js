@@ -1015,6 +1015,7 @@ var defaultSettings = {
     databasePath: '',
     language: 'en',
     itemSize: 0, // 0-100 slider value
+    playbackVolume: 50, // Keep previews at a comfortable default volume
     consolidateOnImport: false,
     consolidationDepth: 0,  // 0 = next to project file, 1 = one folder up, etc.
     flattenImportPath: false, // Only use first-level folder for bin path
@@ -1318,7 +1319,33 @@ function pdb_normalizeSettings(rawSettings) {
     const mergedSettings = { ...defaultSettings, ...rawSettings };
     mergedSettings.databaseRoots = pdb_normalizeDatabaseRoots(mergedSettings);
     mergedSettings.databasePath = mergedSettings.databaseRoots[0] ? mergedSettings.databaseRoots[0].path : '';
+    // Clamp persisted values so every media API receives a valid volume.
+    mergedSettings.playbackVolume = Math.max(0, Math.min(100, Number(mergedSettings.playbackVolume) || 0));
     return mergedSettings;
+}
+
+// Apply the shared toolbar volume to current and future audio/video previews.
+function pdb_applyPlaybackVolume(volumeValue) {
+    const normalizedVolume = Math.max(0, Math.min(100, Number(volumeValue) || 0));
+    const mediaVolume = normalizedVolume / 100;
+    settings.playbackVolume = normalizedVolume;
+
+    const audioPlayer = document.getElementById('audioPlayer');
+    if (audioPlayer) {
+        audioPlayer.volume = mediaVolume;
+    }
+
+    // WaveSurfer owns separate media elements, so update every live instance.
+    for (const ws of wavesurferInstances.values()) {
+        if (ws && typeof ws.setVolume === 'function') {
+            ws.setVolume(mediaVolume);
+        }
+    }
+
+    // Video thumbnails can play independently during hover and waveform preview.
+    document.querySelectorAll('video.thumbnail-video').forEach((videoEl) => {
+        videoEl.volume = mediaVolume;
+    });
 }
 
 // Return true when at least one database root is configured.
@@ -1840,6 +1867,10 @@ function loadSettings() {
         document.getElementById('sizeSlider').value = settings.itemSize;
         updateItemSize(settings.itemSize);
     }
+
+    // Restore the saved preview volume and apply it to the hidden audio player.
+    document.getElementById('volumeSlider').value = settings.playbackVolume;
+    pdb_applyPlaybackVolume(settings.playbackVolume);
 
     // Debug mode
     document.getElementById('debugMode').checked = settings.debugMode || false;
@@ -3143,6 +3174,7 @@ function attachFileEventListeners() {
 
                 videoEl.currentTime = 0;
                 videoEl.muted = false; // Unmute for hover preview
+                videoEl.volume = settings.playbackVolume / 100;
                 videoEl.play().catch(e => { /* ignore play errors */ });
                 el.classList.add('hover-playing');
             }
@@ -3192,6 +3224,7 @@ function attachFileEventListeners() {
                     const src = (typeof toFileUrl === 'function') ? toFileUrl(audioPath) : audioPath;
                     audioPlayer.src = src;
                     audioPlayer.currentTime = 0;
+                    audioPlayer.volume = settings.playbackVolume / 100;
 
                     audioPlayer.play().then(() => {
                         currentlyPlayingAudio = audioPath;
@@ -3447,6 +3480,9 @@ function initWaveforms() {
                 url: toFileUrl(audioPath)
             });
 
+            // New waveform players inherit the shared preview volume.
+            ws.setVolume(settings.playbackVolume / 100);
+
             wavesurferInstances.set(audioPath, ws);
 
             ws.on('ready', () => {
@@ -3537,6 +3573,8 @@ function syncVideoThumbnail(videoPath, action, time = 0) {
     if (!videoEl) return;
 
     try {
+        // Keep video playback aligned with the shared toolbar volume.
+        videoEl.volume = settings.playbackVolume / 100;
         switch (action) {
             case 'play':
                 videoEl.currentTime = time;
@@ -3625,6 +3663,8 @@ function toggleAudioPlayback(audioPath, buttonElement) {
 
     // Play new audio
     audioPlayer.src = audioPath;
+    // Keep fallback audio playback aligned with the shared toolbar volume.
+    audioPlayer.volume = settings.playbackVolume / 100;
     audioPlayer.play().then(() => {
         currentlyPlayingAudio = audioPath;
         updatePlayButtonState(audioPath, true);
@@ -4028,6 +4068,7 @@ function attachEventListenersToElement(container) {
 
                 videoEl.currentTime = 0;
                 videoEl.muted = false; // Unmute for hover preview
+                videoEl.volume = settings.playbackVolume / 100;
                 videoEl.play().catch(e => { /* ignore play errors */ });
                 el.classList.add('hover-playing');
             }
@@ -4077,6 +4118,7 @@ function attachEventListenersToElement(container) {
                     const src = (typeof toFileUrl === 'function') ? toFileUrl(audioPath) : audioPath;
                     audioPlayer.src = src;
                     audioPlayer.currentTime = 0;
+                    audioPlayer.volume = settings.playbackVolume / 100;
 
                     audioPlayer.play().then(() => {
                         currentlyPlayingAudio = audioPath;
@@ -4152,6 +4194,9 @@ function initWaveformsInElement(container) {
                 cursorWidth: 2,
                 url: toFileUrl(audioPath)
             });
+
+            // New waveform players inherit the shared preview volume.
+            ws.setVolume(settings.playbackVolume / 100);
 
             wavesurferInstances.set(audioPath, ws);
 
@@ -4700,6 +4745,17 @@ function init() {
         settings.itemSize = val;
         updateItemSize(val);
         // Debounce saving settings
+        clearTimeout(saveSettingsTimer);
+        saveSettingsTimer = setTimeout(() => {
+            pdb_writeSettingsToFile(settings);
+            localStorage.setItem('databaseSettings', JSON.stringify(settings));
+        }, 500);
+    });
+
+    // Volume Slider
+    document.getElementById('volumeSlider').addEventListener('input', (e) => {
+        pdb_applyPlaybackVolume(e.target.value);
+        // Debounce persistence while still updating active playback immediately.
         clearTimeout(saveSettingsTimer);
         saveSettingsTimer = setTimeout(() => {
             pdb_writeSettingsToFile(settings);

@@ -184,10 +184,24 @@
 
                 <!-- View Toggle (right) -->
                 <div class="view-toggle">
-                    <input type="range" id="sizeSlider" min="0" max="100" value="0" title="Adjust Size"
-                        style="width: 80px; margin-right: 8px;">
-                    <div class="divider-vertical"
-                        style="width: 1px; height: 20px; background: var(--border); margin: 0 8px;"></div>
+                    <div class="toolbar-slider" title="Adjust size">
+                        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                            <circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="2" />
+                            <path d="M15.5 15.5L21 21M8 10.5h5M10.5 8v5" stroke="currentColor" stroke-width="2"
+                                stroke-linecap="round" />
+                        </svg>
+                        <input type="range" id="sizeSlider" min="0" max="100" value="0" aria-label="Adjust size">
+                    </div>
+                    <div class="toolbar-slider" title="Playback volume">
+                        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                            <path d="M4 9v6h4l5 4V5L8 9H4z" stroke="currentColor" stroke-width="2"
+                                stroke-linejoin="round" />
+                            <path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" />
+                        </svg>
+                        <input type="range" id="volumeSlider" min="0" max="100" value="50" aria-label="Playback volume">
+                    </div>
+                    <div class="divider-vertical"></div>
                     <button class="view-btn active" id="listViewBtn" title="List view">
                         <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                             <line x1="8" y1="6" x2="21" y2="6" stroke="currentColor" stroke-width="2"
