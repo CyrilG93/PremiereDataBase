@@ -232,14 +232,11 @@ Contributions are welcome! Feel free to submit issues or pull requests.
 ## 📝 Changelog
 
 ### v1.8.0 (2026-06-22)
-- **Release**: Updated the extension version to 1.8.0 with no functional changes.
-
-### v1.7.11 (2026-06-20)
-- **Fix**: The macOS installer now uses Unix line endings and launches correctly from extracted installation packs.
-
-### v1.7.2 (2026-06-10)
+- **New Feature**: Added a playback volume slider to control audio and video previews from the toolbar.
 - **Fix**: Imports now recover when Premiere temporarily fails to load the host script, and large folder imports no longer send oversized commands to Premiere.
 - **Improvement**: Import errors now include useful host diagnostics in Debug Mode instead of a JSON parsing message.
+- **Fix**: Automatic timeline placement now resolves newly imported media more reliably and preserves Premiere's normal track order.
+- **Fix**: The macOS installer now uses Unix line endings and launches correctly from extracted installation packs.
 
 ### v1.7.1 (2026-06-09)
 - **Fix**: Files containing `%` in their name can now be imported into Premiere Pro without being renamed.
