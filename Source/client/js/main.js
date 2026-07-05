@@ -1058,6 +1058,7 @@ var pdb_https = require('https');
 // UPDATE SYSTEM CONSTANTS
 var GITHUB_REPO = 'CyrilG93/PremiereDataBase';
 var CURRENT_VERSION = '1.0.0'; // Will be updated from manifest
+var PRODUCT_PAGE_URL = 'https://www.cyrilplugin.com/data-base';
 var PDB_EVALSCRIPT_ERROR = 'EvalScript error.';
 var PDB_DIRECT_IMPORT_MAX_COMMAND_LENGTH = 12000;
 
@@ -1086,6 +1087,44 @@ async function pdb_getLastHostStage() {
 // Encode UTF-8 text for an ExtendScript-safe Base64 function argument.
 function pdb_encodeUtf8Base64(value) {
     return btoa(unescape(encodeURIComponent(value)));
+}
+
+// Open product and update links through CEP, with a browser fallback for local testing.
+function pdb_openExternalUrl(url) {
+    try {
+        if (csInterface && typeof csInterface.openURLInDefaultBrowser === 'function') {
+            csInterface.openURLInDefaultBrowser(url);
+            return;
+        }
+    } catch (e) {
+        console.error('[Link] Error opening URL through CEP:', e);
+    }
+
+    try {
+        var popup = window.open(url, '_blank');
+        if (!popup) {
+            window.location.href = url;
+        }
+    } catch (fallbackError) {
+        console.error('[Link] Browser fallback failed:', fallbackError);
+    }
+}
+
+// Keep the existing version badge size while making it clickable and keyboard accessible.
+function pdb_bindVersionBadgeLink(versionEl) {
+    versionEl.setAttribute('role', 'button');
+    versionEl.setAttribute('tabindex', '0');
+    versionEl.setAttribute('title', 'Open Data Base page');
+    versionEl.setAttribute('aria-label', 'Open Data Base page for version ' + CURRENT_VERSION);
+    versionEl.onclick = function () {
+        pdb_openExternalUrl(PRODUCT_PAGE_URL);
+    };
+    versionEl.onkeydown = function (event) {
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            pdb_openExternalUrl(PRODUCT_PAGE_URL);
+        }
+    };
 }
 
 // Place one successfully imported project item on the timeline in an isolated host call.
@@ -2081,6 +2120,7 @@ function getAppVersion() {
         var versionEl = document.getElementById(elementId);
         if (versionEl) {
             versionEl.textContent = 'v' + CURRENT_VERSION;
+            pdb_bindVersionBadgeLink(versionEl);
         }
     });
 }
@@ -2154,7 +2194,7 @@ function showUpdateBanner(downloadUrl) {
     if (banner) {
         banner.style.display = 'block';
         banner.onclick = function () {
-            csInterface.openURLInDefaultBrowser(downloadUrl);
+            pdb_openExternalUrl(downloadUrl);
         };
     }
 }
@@ -4901,6 +4941,7 @@ function getAppVersion() {
         var versionEl = document.getElementById(elementId);
         if (versionEl) {
             versionEl.textContent = 'v' + CURRENT_VERSION;
+            pdb_bindVersionBadgeLink(versionEl);
         }
     });
 }
@@ -4987,7 +5028,7 @@ function showUpdateBanner(downloadUrl) {
         banner.style.display = 'block';
         banner.onclick = function () {
             // direct download if zip found, else opens release page
-            csInterface.openURLInDefaultBrowser(downloadUrl);
+            pdb_openExternalUrl(downloadUrl);
         };
     }
 }

@@ -221,6 +221,7 @@ header h1 {
     border-radius: 4px;
     color: var(--text-secondary);
     border: 1px solid var(--border);
+    cursor: pointer;
 }
 
 /* Main */
