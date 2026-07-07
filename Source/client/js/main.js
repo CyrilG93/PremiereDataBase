@@ -1061,6 +1061,157 @@ var CURRENT_VERSION = '1.0.0'; // Will be updated from manifest
 var PRODUCT_PAGE_URL = 'https://www.cyrilplugin.com/data-base';
 var PDB_EVALSCRIPT_ERROR = 'EvalScript error.';
 var PDB_DIRECT_IMPORT_MAX_COMMAND_LENGTH = 12000;
+var PDB_THEME_COLOR_CHANGED_EVENT = 'com.adobe.csxs.events.ThemeColorChanged';
+
+function pdb_clampThemeChannel(value) {
+    // Keep CEP RGB channels inside the valid CSS color range.
+    var numericValue = Number(value);
+    if (!isFinite(numericValue)) {
+        return null;
+    }
+
+    return Math.max(0, Math.min(255, Math.round(numericValue)));
+}
+
+function pdb_readThemeRgbTriplet(value) {
+    // Read direct CEP RGB payloads shaped as { red, green, blue }.
+    if (!value || typeof value !== 'object') {
+        return null;
+    }
+
+    var red = pdb_clampThemeChannel(value.red);
+    var green = pdb_clampThemeChannel(value.green);
+    var blue = pdb_clampThemeChannel(value.blue);
+    if (red === null || green === null || blue === null) {
+        return null;
+    }
+
+    return { red: red, green: green, blue: blue };
+}
+
+function pdb_readThemeColor(value) {
+    // Support both CEP RGBColor and UIColor.color shapes from appSkinInfo.
+    return pdb_readThemeRgbTriplet(value) || (value && pdb_readThemeRgbTriplet(value.color));
+}
+
+function pdb_mixThemeColor(left, right, rightWeight) {
+    // Blend two RGB colors so derived surfaces stay near Premiere's host color.
+    var clampedWeight = Math.max(0, Math.min(1, rightWeight));
+    var leftWeight = 1 - clampedWeight;
+    return {
+        red: Math.round(left.red * leftWeight + right.red * clampedWeight),
+        green: Math.round(left.green * leftWeight + right.green * clampedWeight),
+        blue: Math.round(left.blue * leftWeight + right.blue * clampedWeight)
+    };
+}
+
+function pdb_offsetThemeColor(color, delta) {
+    // Nudge a neutral color brighter or darker without leaving RGB bounds.
+    return {
+        red: Math.max(0, Math.min(255, Math.round(color.red + delta))),
+        green: Math.max(0, Math.min(255, Math.round(color.green + delta))),
+        blue: Math.max(0, Math.min(255, Math.round(color.blue + delta)))
+    };
+}
+
+function pdb_themeLuminance(color) {
+    // Estimate perceived brightness to separate Light, Dark, and Darkest Premiere skins.
+    return (0.2126 * color.red + 0.7152 * color.green + 0.0722 * color.blue) / 255;
+}
+
+function pdb_normalizePanelBackground(color) {
+    // Keep the main panel close to Premiere's host background, including Darkest mode.
+    var luminance = pdb_themeLuminance(color);
+    if (luminance <= 0.16) {
+        return pdb_mixThemeColor(color, { red: 24, green: 24, blue: 24 }, luminance <= 0.04 ? 0.65 : 0.12);
+    }
+    if (luminance <= 0.32) {
+        return pdb_mixThemeColor(color, { red: 58, green: 58, blue: 58 }, 0.42);
+    }
+    if (luminance >= 0.7) {
+        return pdb_mixThemeColor(color, { red: 246, green: 246, blue: 246 }, 0.72);
+    }
+    if (luminance >= 0.55) {
+        return pdb_mixThemeColor(color, { red: 242, green: 242, blue: 242 }, 0.5);
+    }
+
+    return color;
+}
+
+function pdb_setThemeColorVariable(name, color) {
+    // Publish each token as a normal CSS color and as an RGB triplet for rgba().
+    document.documentElement.style.setProperty(name, 'rgb(' + color.red + ', ' + color.green + ', ' + color.blue + ')');
+    document.documentElement.style.setProperty(name + '-rgb', color.red + ', ' + color.green + ', ' + color.blue);
+}
+
+function pdb_readHostSkinInfo() {
+    // Read the current CEP host theme; return null during local browser testing.
+    try {
+        if (!window.__adobe_cep__ || typeof window.__adobe_cep__.getHostEnvironment !== 'function') {
+            return null;
+        }
+
+        var hostEnvironment = JSON.parse(window.__adobe_cep__.getHostEnvironment());
+        return hostEnvironment && hostEnvironment.appSkinInfo ? hostEnvironment.appSkinInfo : null;
+    } catch (e) {
+        console.warn('[Theme] Unable to read Premiere theme:', e);
+        return null;
+    }
+}
+
+function pdb_applyPremierePanelTheme() {
+    // Convert Premiere appSkinInfo into stable panel tokens used by the CSS.
+    var skinInfo = pdb_readHostSkinInfo();
+    if (!skinInfo) {
+        return;
+    }
+
+    var panelBackground = pdb_readThemeColor(skinInfo.panelBackgroundColorSRGB) ||
+        pdb_readThemeColor(skinInfo.panelBackgroundColor) ||
+        { red: 48, green: 48, blue: 48 };
+    var highlightColor = pdb_readThemeColor(skinInfo.systemHighlightColor) || { red: 70, green: 137, blue: 255 };
+    var hostLuminance = pdb_themeLuminance(panelBackground);
+    var base = pdb_normalizePanelBackground(panelBackground);
+    var isLightTheme = hostLuminance >= 0.55;
+    var isDarkestTheme = hostLuminance <= 0.18;
+    var textPrimary = isLightTheme ? { red: 36, green: 36, blue: 36 } : { red: 236, green: 236, blue: 236 };
+    var textSecondary = pdb_mixThemeColor(textPrimary, base, isLightTheme ? 0.48 : 0.38);
+    var textMuted = pdb_mixThemeColor(textPrimary, base, isLightTheme ? 0.66 : 0.55);
+    var accentSeed = pdb_mixThemeColor(highlightColor, { red: 0, green: 100, blue: 203 }, 0.72);
+    var accent = isLightTheme ? pdb_offsetThemeColor(accentSeed, -8) : pdb_offsetThemeColor(accentSeed, 10);
+
+    document.documentElement.dataset.themeVariant = isLightTheme ? 'light' : isDarkestTheme ? 'darkest' : 'dark';
+    pdb_setThemeColorVariable('--bg-primary', base);
+    pdb_setThemeColorVariable('--bg-secondary', pdb_offsetThemeColor(base, isLightTheme ? -7 : isDarkestTheme ? 8 : 6));
+    pdb_setThemeColorVariable('--bg-tertiary', pdb_offsetThemeColor(base, isLightTheme ? -13 : isDarkestTheme ? 14 : 12));
+    pdb_setThemeColorVariable('--bg-hover', pdb_offsetThemeColor(base, isLightTheme ? -19 : 20));
+    pdb_setThemeColorVariable('--bg-active', pdb_mixThemeColor(accent, base, isLightTheme ? 0.8 : 0.58));
+    pdb_setThemeColorVariable('--bg-input', pdb_offsetThemeColor(base, isLightTheme ? -14 : isDarkestTheme ? -2 : -1));
+    pdb_setThemeColorVariable('--text-primary', textPrimary);
+    pdb_setThemeColorVariable('--text-secondary', textSecondary);
+    pdb_setThemeColorVariable('--text-muted', textMuted);
+    pdb_setThemeColorVariable('--accent-primary', accent);
+    pdb_setThemeColorVariable('--accent-hover', pdb_offsetThemeColor(accent, isLightTheme ? -10 : 18));
+    pdb_setThemeColorVariable('--accent-active', pdb_offsetThemeColor(accent, isLightTheme ? -22 : -18));
+    pdb_setThemeColorVariable('--border', pdb_offsetThemeColor(base, isLightTheme ? -28 : 16));
+    pdb_setThemeColorVariable('--border-light', pdb_offsetThemeColor(base, isLightTheme ? -42 : 24));
+
+    var baseFontFamily = String(skinInfo.baseFontFamily || '').trim();
+    if (baseFontFamily) {
+        document.documentElement.style.setProperty('--font-family', '"' + baseFontFamily + '", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif');
+    }
+}
+
+function pdb_bindPremiereThemeListener() {
+    // Subscribe once so the panel follows Premiere light/dark changes without a reload.
+    if (!window.__adobe_cep__ || typeof window.__adobe_cep__.addEventListener !== 'function') {
+        return;
+    }
+
+    window.__adobe_cep__.addEventListener(PDB_THEME_COLOR_CHANGED_EVENT, function () {
+        pdb_applyPremierePanelTheme();
+    });
+}
 
 // Wrap CEP evalScript calls so host checks and retries can use promises.
 function pdb_evalScript(script) {
@@ -4699,6 +4850,10 @@ function generateSafeId(text) {
 // INITIALIZATION
 // ============================================================================
 function init() {
+    // Apply Premiere theme tokens before the first render paints the panel.
+    pdb_applyPremierePanelTheme();
+    pdb_bindPremiereThemeListener();
+
     // Build both language selectors from the same ordered source before applying saved settings.
     pdb_renderLanguageSelectOptions();
 

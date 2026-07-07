@@ -1,13 +1,14 @@
 /* Data Base Extension - Styles */
-/* Modern dark theme for Adobe Premiere Pro */
+/* Premiere-aware theme for Adobe Premiere Pro */
 
 :root {
-    /* Colors - Adobe Dark Theme */
+    /* Colors - updated at runtime from Premiere CEP appSkinInfo */
     --bg-primary: #1e1e1e;
     --bg-secondary: #252526;
     --bg-tertiary: #2d2d30;
     --bg-hover: #3c3c3c;
     --bg-active: #094771;
+    --bg-input: #202020;
 
     --text-primary: #e0e0e0;
     --text-secondary: #a0a0a0;
@@ -23,6 +24,8 @@
 
     --border: #3c3c3c;
     --border-light: #4a4a4a;
+    --button-primary-text: #ffffff;
+    --panel-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 
     /* Spacing */
     --spacing-xs: 4px;
@@ -126,7 +129,7 @@ header h1 {
 }
 
 .header-version-badge {
-    background: rgba(255, 255, 255, 0.04);
+    background: rgba(var(--bg-tertiary-rgb, 45, 45, 48), 0.85);
     color: var(--text-muted);
 }
 
@@ -192,7 +195,7 @@ header h1 {
 }
 
 .update-banner:hover {
-    background: #43a047;
+    background: var(--accent-hover);
     transform: translateY(-1px);
 }
 

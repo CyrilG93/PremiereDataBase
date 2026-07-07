@@ -2,7 +2,7 @@
 
 A powerful media database browser extension for Adobe Premiere Pro. Organize, search, and import media files from one or more database folders directly into your Premiere Pro projects.
 
-![Version](https://img.shields.io/badge/version-1.8.1-blue)
+![Version](https://img.shields.io/badge/version-1.8.2-blue)
 ![Premiere Pro](https://img.shields.io/badge/Premiere%20Pro-2023%2B-purple)
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)
 
@@ -27,6 +27,7 @@ A powerful media database browser extension for Adobe Premiere Pro. Organize, se
 - **Grid View** - Thumbnail grid for visual browsing
 - **Resize Slider** - Adjust thumbnail/icon size for both views (persisted in settings)
 - **Version Badge** - The current version is shown directly in the main header for quick verification
+- **Premiere Theme Support** - The panel follows Premiere Pro's light and dark interface colors
 
 ### 📥 Smart Import
 - Multi-select files for batch import
