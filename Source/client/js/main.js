@@ -2410,6 +2410,61 @@ function closeNewFolderModal() {
 // ============================================================================
 // DATABASE SCANNING
 // ============================================================================
+// Append scan results one by one so very large databases do not overflow the call stack.
+function pdb_appendScanItems(target, source) {
+    if (!Array.isArray(source)) {
+        return;
+    }
+
+    for (let i = 0; i < source.length; i++) {
+        target.push(source[i]);
+    }
+}
+
+// Collect basic path details for debug logs without stopping the scan.
+function pdb_getScanPathInfo(rootPath) {
+    const info = {
+        exists: false,
+        isDirectory: false,
+        realPath: '',
+        error: ''
+    };
+
+    try {
+        info.exists = pdb_fs.existsSync(rootPath);
+        if (!info.exists) {
+            return info;
+        }
+
+        const stats = pdb_fs.statSync(rootPath);
+        info.isDirectory = stats.isDirectory();
+        info.realPath = pdb_fs.realpathSync.native ? pdb_fs.realpathSync.native(rootPath) : pdb_fs.realpathSync(rootPath);
+    } catch (error) {
+        info.error = error.message;
+    }
+
+    return info;
+}
+
+// Format scan diagnostics so user logs include enough context for remote debugging.
+function pdb_formatScanDiagnostics(diagnostics) {
+    if (!diagnostics) {
+        return 'diagnostics unavailable';
+    }
+
+    return [
+        `dirs=${diagnostics.directoriesVisited || 0}`,
+        `maxDepth=${diagnostics.maxDepth || 0}`,
+        `matchedFiles=${diagnostics.filesMatched || 0}`,
+        `folders=${diagnostics.foldersFound || 0}`,
+        `skippedHidden=${diagnostics.skippedHiddenOrExcluded || 0}`,
+        `skippedLinks=${diagnostics.skippedLinks || 0}`,
+        `skippedCycles=${diagnostics.skippedCycles || 0}`,
+        `itemErrors=${diagnostics.itemErrors || 0}`,
+        `dirErrors=${diagnostics.directoryErrors || 0}`
+    ].join(', ');
+}
+
 function scanDatabaseFiles() {
     if (!pdb_hasConfiguredDatabases()) {
         showStatus(t('empty.configureDatabase'), 'warning');
@@ -2426,7 +2481,13 @@ function scanDatabaseFiles() {
             folders: []
         };
 
+        console.log(`Scan started: ${settings.databaseRoots.length} configured database root(s)`);
+
         settings.databaseRoots.forEach((root, index) => {
+            const scanStartedAt = Date.now();
+            const pathInfo = pdb_getScanPathInfo(root.path);
+            console.log(`Scan root ${index + 1}/${settings.databaseRoots.length}: name="${root.name}", id="${root.id}", path="${root.path}", exists=${pathInfo.exists}, isDirectory=${pathInfo.isDirectory}, realPath="${pathInfo.realPath || 'n/a'}"${pathInfo.error ? `, pathError="${pathInfo.error}"` : ''}`);
+
             const result = performDatabaseScan(root.path, {
                 bannedExtensions: settings.bannedExtensions,
                 excludedFolderNames: settings.excludedFolderNames,
@@ -2434,8 +2495,9 @@ function scanDatabaseFiles() {
                 rootName: root.name
             });
 
-            combinedResults.files.push(...(result.files || []));
-            combinedResults.folders.push(...(result.folders || []));
+            pdb_appendScanItems(combinedResults.files, result.files);
+            pdb_appendScanItems(combinedResults.folders, result.folders);
+            console.log(`Scan root complete: name="${root.name}", files=${(result.files || []).length}, folders=${(result.folders || []).length}, durationMs=${Date.now() - scanStartedAt}, ${pdb_formatScanDiagnostics(result.diagnostics)}`);
             updateProgress(Math.round(((index + 1) / settings.databaseRoots.length) * 100));
         });
 
@@ -2452,6 +2514,8 @@ function scanDatabaseFiles() {
     } catch (e) {
         hideProgress();
         console.error('Scan error:', e);
+        console.error('Scan error stack:', e && e.stack ? e.stack : 'no stack available');
+        console.error('Scan roots at failure:', JSON.stringify(settings.databaseRoots || []));
         showStatus('Error scanning database: ' + e.message, 'error');
     }
 }
@@ -2463,7 +2527,7 @@ function performDatabaseScan(rootPath, options) {
     }
 
     console.error("scanDatabase function not found in imported fileOperations");
-    return { files: [], folders: [] };
+    return scanDatabaseDirect(rootPath, options);
 }
 
 // Direct scanning implementation using Node.js fs
@@ -2497,22 +2561,70 @@ function scanDatabaseDirect(rootPath, options = {}) {
     }
 
     const normalizedRootPath = toForwardSlashes(rootPath);
-    const results = { files: [], folders: [] };
+    const visitedRealPaths = new Set();
+    const results = {
+        files: [],
+        folders: [],
+        diagnostics: {
+            rootPath: normalizedRootPath,
+            rootId: rootId,
+            rootName: rootName,
+            directoriesVisited: 0,
+            filesMatched: 0,
+            foldersFound: 0,
+            skippedHiddenOrExcluded: 0,
+            skippedLinks: 0,
+            skippedCycles: 0,
+            itemErrors: 0,
+            directoryErrors: 0,
+            maxDepth: 0
+        }
+    };
+    const stack = [{ fullPath: rootPath, relativePath: '', depth: 0 }];
 
-    function scan(currentPath, relativePath) {
+    while (stack.length > 0) {
+        const currentEntry = stack.pop();
+        const currentPath = currentEntry.fullPath;
+        const relativePath = currentEntry.relativePath;
+
         try {
             const fullPath = currentPath;
-            if (!fs.existsSync(fullPath)) return;
+            if (!fs.existsSync(fullPath)) {
+                results.diagnostics.directoryErrors += 1;
+                continue;
+            }
+
+            const realPath = fs.realpathSync.native ? fs.realpathSync.native(fullPath) : fs.realpathSync(fullPath);
+            if (visitedRealPaths.has(realPath)) {
+                results.diagnostics.skippedCycles += 1;
+                console.warn('Scan fallback skipped repeated directory target:', fullPath, '->', realPath);
+                continue;
+            }
+
+            visitedRealPaths.add(realPath);
+            results.diagnostics.directoriesVisited += 1;
+            results.diagnostics.maxDepth = Math.max(results.diagnostics.maxDepth, currentEntry.depth);
 
             const items = fs.readdirSync(fullPath);
 
             for (const item of items) {
-                if (item.startsWith('.') || excludedFolderNames.includes(item)) continue;
+                // Skip hidden files and user-excluded folder names before deeper filesystem checks.
+                if (item.startsWith('.') || excludedFolderNames.includes(item)) {
+                    results.diagnostics.skippedHiddenOrExcluded += 1;
+                    continue;
+                }
 
                 const itemPath = path.join(fullPath, item);
                 const itemRelative = relativePath ? path.join(relativePath, item) : item;
 
                 try {
+                    const linkStats = fs.lstatSync(itemPath);
+                    if (linkStats.isSymbolicLink()) {
+                        results.diagnostics.skippedLinks += 1;
+                        console.warn('Scan fallback skipped symbolic link or junction:', itemPath);
+                        continue;
+                    }
+
                     const stats = fs.statSync(itemPath);
 
                     if (stats.isDirectory()) {
@@ -2524,7 +2636,12 @@ function scanDatabaseDirect(rootPath, options = {}) {
                             rootName: rootName,
                             rootPath: normalizedRootPath
                         });
-                        scan(itemPath, itemRelative);
+                        results.diagnostics.foldersFound += 1;
+                        stack.push({
+                            fullPath: itemPath,
+                            relativePath: itemRelative,
+                            depth: currentEntry.depth + 1
+                        });
                     } else if (stats.isFile()) {
                         const ext = path.extname(item).toLowerCase();
                         if (bannedExtensions.includes(ext)) continue;
@@ -2543,18 +2660,20 @@ function scanDatabaseDirect(rootPath, options = {}) {
                                 size: stats.size,
                                 modified: stats.mtime.getTime()
                             });
+                            results.diagnostics.filesMatched += 1;
                         }
                     }
                 } catch (itemError) {
-                    console.warn('Error accessing:', itemPath);
+                    results.diagnostics.itemErrors += 1;
+                    console.warn('Error accessing:', itemPath, itemError.message);
                 }
             }
         } catch (e) {
+            results.diagnostics.directoryErrors += 1;
             console.error('Scan error at:', currentPath, e);
         }
     }
 
-    scan(rootPath, '');
     return results;
 }
 

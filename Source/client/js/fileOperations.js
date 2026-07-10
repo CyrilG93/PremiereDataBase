@@ -181,7 +181,16 @@ async function copyFiles(fileList, progressCallback) {
     return results;
 }
 
-// Scan database folder recursively
+// Resolve a stable filesystem identity so junctions and symlinks cannot create scan loops.
+function getRealScanPath(scanPath) {
+    try {
+        return fs.realpathSync.native ? fs.realpathSync.native(scanPath) : fs.realpathSync(scanPath);
+    } catch (e) {
+        return path.resolve(scanPath);
+    }
+}
+
+// Scan database folder iteratively so large databases cannot overflow the JavaScript call stack.
 function scanDatabase(rootPath, options = {}) {
     const {
         bannedExtensions = [],
@@ -194,81 +203,133 @@ function scanDatabase(rootPath, options = {}) {
     const normalizedRootPath = toForwardSlashes(rootPath);
     const results = {
         files: [],
-        folders: []
-    };
-
-    try {
-        const fullPath = currentPath ? path.join(rootPath, currentPath) : rootPath;
-
-        if (!fs.existsSync(fullPath)) {
-            return results;
+        folders: [],
+        diagnostics: {
+            rootPath: normalizedRootPath,
+            rootId: rootId,
+            rootName: rootName,
+            directoriesVisited: 0,
+            filesMatched: 0,
+            foldersFound: 0,
+            skippedHiddenOrExcluded: 0,
+            skippedLinks: 0,
+            skippedCycles: 0,
+            itemErrors: 0,
+            directoryErrors: 0,
+            maxDepth: 0
         }
+    };
+    const visitedRealPaths = new Set();
+    const stack = [{
+        fullPath: currentPath ? path.join(rootPath, currentPath) : rootPath,
+        relativePath: currentPath || '',
+        depth: currentPath ? toForwardSlashes(currentPath).split('/').filter(Boolean).length : 0
+    }];
 
-        const items = fs.readdirSync(fullPath);
+    while (stack.length > 0) {
+        const directory = stack.pop();
+        const directoryPath = directory.fullPath;
+        const directoryRelativePath = directory.relativePath;
+        const directoryDepth = directory.depth;
 
-        for (const item of items) {
-            // Skip hidden files and excluded folder names
-            if (item.startsWith('.') || excludedFolderNames.includes(item)) {
+        try {
+            if (!fs.existsSync(directoryPath)) {
+                console.warn('Scan skipped missing directory:', directoryPath);
+                results.diagnostics.directoryErrors += 1;
                 continue;
             }
 
-            const itemPath = path.join(fullPath, item);
-            const relativePath = currentPath ? path.join(currentPath, item) : item;
+            const realDirectoryPath = getRealScanPath(directoryPath);
+            if (visitedRealPaths.has(realDirectoryPath)) {
+                console.warn('Scan skipped repeated directory target:', directoryPath, '->', realDirectoryPath);
+                results.diagnostics.skippedCycles += 1;
+                continue;
+            }
 
-            try {
-                const stats = fs.statSync(itemPath);
+            visitedRealPaths.add(realDirectoryPath);
+            results.diagnostics.directoriesVisited += 1;
+            results.diagnostics.maxDepth = Math.max(results.diagnostics.maxDepth, directoryDepth);
 
-                if (stats.isDirectory()) {
-                    results.folders.push({
-                        name: item,
-                        path: toForwardSlashes(itemPath),
-                        relativePath: toForwardSlashes(relativePath),
-                        rootId: rootId,
-                        rootName: rootName,
-                        rootPath: normalizedRootPath
-                    });
+            const items = fs.readdirSync(directoryPath);
 
-                    // Recursively scan subdirectory
-                    const subResults = scanDatabase(rootPath, {
-                        ...options,
-                        currentPath: relativePath
-                    });
-                    results.files.push(...subResults.files);
-                    results.folders.push(...subResults.folders);
+            for (const item of items) {
+                // Skip hidden files and user-excluded folder names before touching deeper paths.
+                if (item.startsWith('.') || excludedFolderNames.includes(item)) {
+                    results.diagnostics.skippedHiddenOrExcluded += 1;
+                    continue;
+                }
 
-                } else if (stats.isFile()) {
-                    const ext = getExtension(item);
+                const itemPath = path.join(directoryPath, item);
+                const relativePath = directoryRelativePath ? path.join(directoryRelativePath, item) : item;
 
-                    // Skip banned extensions
-                    if (bannedExtensions.includes(ext)) {
+                try {
+                    const linkStats = fs.lstatSync(itemPath);
+                    if (linkStats.isSymbolicLink()) {
+                        console.warn('Scan skipped symbolic link or junction:', itemPath);
+                        results.diagnostics.skippedLinks += 1;
                         continue;
                     }
 
-                    const fileType = getFileType(item);
+                    const stats = fs.statSync(itemPath);
 
-                    // Only include media files
-                    if (fileType !== 'other') {
-                        results.files.push({
+                    if (stats.isDirectory()) {
+                        const folderRecord = {
                             name: item,
                             path: toForwardSlashes(itemPath),
                             relativePath: toForwardSlashes(relativePath),
-                            folderPath: toForwardSlashes(currentPath),
                             rootId: rootId,
                             rootName: rootName,
-                            rootPath: normalizedRootPath,
-                            type: fileType,
-                            size: stats.size,
-                            modified: stats.mtime.getTime()
+                            rootPath: normalizedRootPath
+                        };
+
+                        results.folders.push(folderRecord);
+                        results.diagnostics.foldersFound += 1;
+
+                        // Queue the child directory instead of recursing into it immediately.
+                        stack.push({
+                            fullPath: itemPath,
+                            relativePath: relativePath,
+                            depth: directoryDepth + 1
                         });
+
+                    } else if (stats.isFile()) {
+                        const ext = getExtension(item);
+
+                        // Skip banned extensions while still counting the directory as scanned.
+                        if (bannedExtensions.includes(ext)) {
+                            continue;
+                        }
+
+                        const fileType = getFileType(item);
+
+                        // Only include media files in the visible database results.
+                        if (fileType !== 'other') {
+                            results.files.push({
+                                name: item,
+                                path: toForwardSlashes(itemPath),
+                                relativePath: toForwardSlashes(relativePath),
+                                folderPath: toForwardSlashes(directoryRelativePath),
+                                rootId: rootId,
+                                rootName: rootName,
+                                rootPath: normalizedRootPath,
+                                type: fileType,
+                                size: stats.size,
+                                modified: stats.mtime.getTime()
+                            });
+                            results.diagnostics.filesMatched += 1;
+                        }
                     }
+                } catch (itemError) {
+                    // Keep scanning after permission errors, broken files, or transient filesystem issues.
+                    results.diagnostics.itemErrors += 1;
+                    console.warn('Error accessing item:', itemPath, itemError.message);
                 }
-            } catch (itemError) {
-                // Skip items that cause errors (permissions, etc.)
-                console.warn('Error accessing item:', itemPath, itemError.message);
             }
+        } catch (e) {
+            // Keep the rest of the database usable even if one directory cannot be read.
+            results.diagnostics.directoryErrors += 1;
+            console.error('Error scanning directory:', directoryPath, e.message);
         }
-    } catch (e) {
-        console.error('Error scanning database:', e);
     }
 
     return results;

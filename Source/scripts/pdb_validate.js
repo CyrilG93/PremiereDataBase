@@ -247,6 +247,33 @@ function validateImportBridgeRecovery() {
     }
 }
 
+// Keep database scans safe for very large folders and filesystem link loops.
+function validateScanOverflowProtection() {
+    const clientSource = readText(path.join(sourceRoot, 'client', 'js', 'main.js'));
+    const fileOpsSource = readText(path.join(sourceRoot, 'client', 'js', 'fileOperations.js'));
+    const requiredMarkers = [
+        'function pdb_appendScanItems',
+        'function pdb_getScanPathInfo',
+        'function pdb_formatScanDiagnostics',
+        'while (stack.length > 0)',
+        'visitedRealPaths',
+        'fs.lstatSync',
+        'isSymbolicLink()',
+        'diagnostics'
+    ];
+
+    requiredMarkers.forEach((marker) => {
+        if (!clientSource.includes(marker) && !fileOpsSource.includes(marker)) {
+            failures.push(`Missing scan overflow protection marker: ${marker}`);
+        }
+    });
+
+    if (clientSource.includes('combinedResults.files.push(...') || clientSource.includes('combinedResults.folders.push(...')
+        || fileOpsSource.includes('results.files.push(...') || fileOpsSource.includes('results.folders.push(...')) {
+        failures.push('Database scan aggregation must not use spread push with large result arrays.');
+    }
+}
+
 // Verify timeline insertion creates tracks when every compatible interval is occupied.
 function validateTimelineInsertion() {
     const hostPath = path.join(sourceRoot, 'host', 'index.jsx');
@@ -394,6 +421,7 @@ validateHtmlHooks();
 validatePlaybackVolumeControl();
 validatePercentPathImport();
 validateImportBridgeRecovery();
+validateScanOverflowProtection();
 validateTimelineInsertion();
 validateDebugPanelLayout();
 
