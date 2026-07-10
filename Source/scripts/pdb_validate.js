@@ -274,6 +274,29 @@ function validateScanOverflowProtection() {
     }
 }
 
+// Keep loaded WaveSurfer instances attached across refreshes so imports do not re-decode visible audio.
+function validateWaveformReuse() {
+    const clientSource = readText(path.join(sourceRoot, 'client', 'js', 'main.js'));
+    const requiredMarkers = [
+        'function pdb_reuseWaveformInstance',
+        'function pdb_createWaveformInstance',
+        'function pdb_bindWaveformEvents',
+        'Waveform initialization complete: reused=',
+        'ws.setOptions(pdb_getWaveformOptions(container, mode))',
+        'pdb_reuseWaveformInstance(audioPath, wrapper)'
+    ];
+
+    requiredMarkers.forEach((marker) => {
+        if (!clientSource.includes(marker)) {
+            failures.push(`Missing waveform reuse marker: ${marker}`);
+        }
+    });
+
+    if (clientSource.includes('recreate everything') || clientSource.includes('oldWs.destroy();')) {
+        failures.push('Visible waveforms must be reused instead of destroyed during a normal render refresh.');
+    }
+}
+
 // Verify timeline insertion creates tracks when every compatible interval is occupied.
 function validateTimelineInsertion() {
     const hostPath = path.join(sourceRoot, 'host', 'index.jsx');
@@ -422,6 +445,7 @@ validatePlaybackVolumeControl();
 validatePercentPathImport();
 validateImportBridgeRecovery();
 validateScanOverflowProtection();
+validateWaveformReuse();
 validateTimelineInsertion();
 validateDebugPanelLayout();
 

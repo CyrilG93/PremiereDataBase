@@ -3699,6 +3699,155 @@ function pdb_moveFilesToFolder(filePaths, destFolderKey) {
     console.log('Move results:', { successCount, errorCount, errors });
 }
 
+// Return the display mode attached to a waveform wrapper.
+function pdb_getWaveformMode(wrapper) {
+    return wrapper.classList.contains('gallery-waveform-wrapper') ? 'gallery' : 'list';
+}
+
+// Build WaveSurfer options without forcing another audio URL load when reusing an instance.
+function pdb_getWaveformOptions(container, mode) {
+    const isGallery = mode === 'gallery';
+
+    return {
+        container: container,
+        waveColor: '#6d6d6d',
+        progressColor: '#0078d4',
+        cursorColor: '#0078d4',
+        height: isGallery ? 12 : 24,
+        barWidth: isGallery ? 1 : 2,
+        barGap: 1,
+        barRadius: isGallery ? 1 : 2,
+        normalize: true,
+        interact: true, // Enable clicking to seek
+        autoplay: false,
+        cursorWidth: isGallery ? 1 : 2
+    };
+}
+
+// Move an existing WaveSurfer renderer into a freshly rendered DOM container.
+function pdb_reuseWaveformInstance(audioPath, wrapper) {
+    if (!wavesurferInstances.has(audioPath)) {
+        return false;
+    }
+
+    const ws = wavesurferInstances.get(audioPath);
+    const container = wrapper.querySelector('.waveform-container');
+    const mode = pdb_getWaveformMode(wrapper);
+
+    if (!container || typeof ws.setOptions !== 'function') {
+        return false;
+    }
+
+    try {
+        ws.setOptions(pdb_getWaveformOptions(container, mode));
+        ws.setVolume(settings.playbackVolume / 100);
+        ws._pdbWaveformMode = mode;
+        return true;
+    } catch (error) {
+        console.warn('Waveform reuse failed, recreating:', audioPath, error.message);
+        ws.destroy();
+        wavesurferInstances.delete(audioPath);
+        return false;
+    }
+}
+
+// Attach all playback and UI synchronization handlers to one new WaveSurfer instance.
+function pdb_bindWaveformEvents(ws, audioPath, fileType) {
+    ws.on('ready', () => {
+        if (typeof debugLog === 'function') debugLog(`Waveform ready: ${audioPath.split('/').pop()}`, 'success');
+    });
+
+    ws.on('play', () => {
+        currentlyPlayingAudio = audioPath;
+        updatePlayButtonState(audioPath, true);
+
+        // Pause other WaveSurfers so only one preview is active at a time.
+        for (const [otherPath, otherWs] of wavesurferInstances.entries()) {
+            if (otherPath !== audioPath) otherWs.pause();
+        }
+
+        const audioPlayer = document.getElementById('audioPlayer');
+        if (audioPlayer && !audioPlayer.paused) audioPlayer.pause();
+
+        if (fileType === 'video') {
+            syncVideoThumbnail(audioPath, 'play', ws.getCurrentTime());
+        }
+
+        const galleryBtn = document.querySelector(`.gallery-play-btn[data-audio-path="${CSS.escape(audioPath)}"]`);
+        if (galleryBtn) galleryBtn.classList.add('playing');
+    });
+
+    ws.on('pause', () => {
+        updatePlayButtonState(audioPath, false);
+        if (fileType === 'video') {
+            syncVideoThumbnail(audioPath, 'pause');
+        }
+
+        const galleryBtn = document.querySelector(`.gallery-play-btn[data-audio-path="${CSS.escape(audioPath)}"]`);
+        if (galleryBtn) galleryBtn.classList.remove('playing');
+    });
+
+    ws.on('finish', () => {
+        updatePlayButtonState(audioPath, false);
+        if (fileType === 'video') {
+            syncVideoThumbnail(audioPath, 'stop');
+        }
+
+        const galleryBtn = document.querySelector(`.gallery-play-btn[data-audio-path="${CSS.escape(audioPath)}"]`);
+        if (galleryBtn) galleryBtn.classList.remove('playing');
+    });
+
+    ws.on('seeking', (time) => {
+        if (fileType === 'video') {
+            syncVideoThumbnail(audioPath, 'seek', time);
+        }
+    });
+
+    ws.on('timeupdate', (time) => {
+        if (fileType === 'video' && ws.isPlaying()) {
+            syncVideoThumbnail(audioPath, 'timeupdate', time);
+        }
+    });
+
+    ws.on('interaction', () => {
+        ws.play();
+    });
+
+    ws.on('error', (err) => {
+        console.error('Wavesurfer error:', err, 'for path:', audioPath);
+        if (typeof debugLog === 'function') debugLog(`Wavesurfer ERROR for ${audioPath.split('/').pop()}: ${err}`, 'error');
+    });
+}
+
+// Create a WaveSurfer instance only when no reusable waveform exists for this file.
+function pdb_createWaveformInstance(wrapper) {
+    const audioPath = wrapper.getAttribute('data-audio-path');
+    const container = wrapper.querySelector('.waveform-container');
+    const fileType = wrapper.getAttribute('data-file-type');
+    const mode = pdb_getWaveformMode(wrapper);
+
+    if (!audioPath || !container) {
+        return null;
+    }
+
+    try {
+        const ws = WaveSurfer.create({
+            ...pdb_getWaveformOptions(container, mode),
+            url: toFileUrl(audioPath)
+        });
+
+        // New waveform players inherit the shared preview volume.
+        ws.setVolume(settings.playbackVolume / 100);
+        ws._pdbWaveformMode = mode;
+        wavesurferInstances.set(audioPath, ws);
+        pdb_bindWaveformEvents(ws, audioPath, fileType);
+        return ws;
+    } catch (e) {
+        console.error('Wavesurfer init error for:', audioPath, e);
+        return null;
+    }
+}
+
 function initWaveforms() {
     if (typeof debugLog === 'function') debugLog('Starting waveform initialization...', 'info');
 
@@ -3708,172 +3857,47 @@ function initWaveforms() {
         return;
     }
 
-    const wrappers = document.querySelectorAll('.waveform-wrapper');
-    if (typeof debugLog === 'function') debugLog(`Found ${wrappers.length} waveform wrappers.`, 'info');
+    const allWrappers = document.querySelectorAll('.waveform-wrapper, .gallery-waveform-wrapper');
+    const visibleWaveformPaths = new Set();
+    let reusedCount = 0;
+    let createdCount = 0;
 
-    // Determine which instances to keep and which to destroy
+    allWrappers.forEach(wrapper => {
+        const audioPath = wrapper.getAttribute('data-audio-path');
+        if (audioPath) {
+            visibleWaveformPaths.add(audioPath);
+        }
+    });
+
+    if (typeof debugLog === 'function') debugLog(`Found ${allWrappers.length} waveform wrappers.`, 'info');
+
     for (const [path, ws] of wavesurferInstances.entries()) {
-        // Check both list and gallery wrapper types
-        const wrapper = document.querySelector(`.waveform-wrapper[data-audio-path="${CSS.escape(path)}"], .gallery-waveform-wrapper[data-audio-path="${CSS.escape(path)}"]`);
-
-        if (!wrapper) {
-            // File no longer visible, destroy instance
+        if (!visibleWaveformPaths.has(path)) {
+            // Destroy waveforms only when the file is no longer visible.
             ws.destroy();
             wavesurferInstances.delete(path);
-        } else {
-            // File still visible, check if we need to re-attach or if it's already okay
-            const container = wrapper.querySelector('.waveform-container');
-            const currentWrapper = ws.getWrapper();
-
-            if (currentWrapper && !container.contains(currentWrapper.parentNode)) {
-                // DOM was replaced but file is still here. 
-                // If it's playing, we HAVE to keep it and move it? 
-                // Wavesurfer doesn't like moving between shadow roots easily.
-                // Simpler: if not playing, destroy and recreate. If playing, try to keep.
-                if (!ws.isPlaying()) {
-                    ws.destroy();
-                    wavesurferInstances.delete(path);
-                } else {
-                    // Try to re-append the wavesurfer element to the new container
-                    container.innerHTML = '';
-                    container.appendChild(ws.getWrapper().parentNode.parentNode); // This is tricky with Shadow DOM
-                    // Re-creating is safer if we can sync the time.
-                }
-            }
         }
     }
 
-    // Initialize new instances for both list and gallery waveforms
-    const allWrappers = document.querySelectorAll('.waveform-wrapper, .gallery-waveform-wrapper');
     allWrappers.forEach(wrapper => {
         const audioPath = wrapper.getAttribute('data-audio-path');
-        const container = wrapper.querySelector('.waveform-container');
-        const fileType = wrapper.getAttribute('data-file-type');
-        const isGallery = wrapper.classList.contains('gallery-waveform-wrapper');
-
-        if (wavesurferInstances.has(audioPath)) {
-            // Check if it's actually in the container
-            if (container.children.length === 0) {
-                // It was kept but the container is empty (newly rendered)
-                // We need to either move the instance or recreate it.
-                // For now, let's just recreate everything to be safe, except maybe the playing one.
-                const oldWs = wavesurferInstances.get(audioPath);
-                const currentTime = oldWs.getCurrentTime();
-                const isPlaying = oldWs.isPlaying();
-
-                oldWs.destroy();
-                wavesurferInstances.delete(audioPath);
-
-                // Recreate below
-            } else {
-                return; // Already exists and attached
-            }
+        if (!audioPath) {
+            return;
         }
 
-        try {
-            // Gallery waveforms use smaller height (12px) than list view (24px)
-            const waveformHeight = isGallery ? 12 : 24;
+        if (pdb_reuseWaveformInstance(audioPath, wrapper)) {
+            reusedCount += 1;
+            return;
+        }
 
-            const ws = WaveSurfer.create({
-                container: container,
-                waveColor: '#6d6d6d',
-                progressColor: '#0078d4',
-                cursorColor: '#0078d4',
-                height: waveformHeight,
-                barWidth: isGallery ? 1 : 2,
-                barGap: 1,
-                barRadius: isGallery ? 1 : 2,
-                normalize: true,
-                interact: true, // Enable clicking to seek
-                autoplay: false,
-                cursorWidth: isGallery ? 1 : 2,
-                url: toFileUrl(audioPath)
-            });
-
-            // New waveform players inherit the shared preview volume.
-            ws.setVolume(settings.playbackVolume / 100);
-
-            wavesurferInstances.set(audioPath, ws);
-
-            ws.on('ready', () => {
-                if (typeof debugLog === 'function') debugLog(`Waveform ready: ${audioPath.split('/').pop()}`, 'success');
-            });
-
-            // Sync UI when WaveSurfer plays/pauses
-            ws.on('play', () => {
-                currentlyPlayingAudio = audioPath;
-                updatePlayButtonState(audioPath, true);
-
-                // Pause other WaveSurfers
-                for (const [otherPath, otherWs] of wavesurferInstances.entries()) {
-                    if (otherPath !== audioPath) otherWs.pause();
-                }
-                // Pause global player
-                const audioPlayer = document.getElementById('audioPlayer');
-                if (audioPlayer && !audioPlayer.paused) audioPlayer.pause();
-
-                // Sync video thumbnail if this is a video file
-                if (fileType === 'video') {
-                    syncVideoThumbnail(audioPath, 'play', ws.getCurrentTime());
-                }
-                // Update gallery play button state
-                const galleryBtn = document.querySelector(`.gallery-play-btn[data-audio-path="${CSS.escape(audioPath)}"]`);
-                if (galleryBtn) galleryBtn.classList.add('playing');
-            });
-
-            ws.on('pause', () => {
-                updatePlayButtonState(audioPath, false);
-                // Sync video thumbnail if this is a video file
-                if (fileType === 'video') {
-                    syncVideoThumbnail(audioPath, 'pause');
-                }
-                // Update gallery play button state
-                const galleryBtn = document.querySelector(`.gallery-play-btn[data-audio-path="${CSS.escape(audioPath)}"]`);
-                if (galleryBtn) galleryBtn.classList.remove('playing');
-            });
-
-            ws.on('finish', () => {
-                updatePlayButtonState(audioPath, false);
-                // Reset video thumbnail if this is a video file
-                if (fileType === 'video') {
-                    syncVideoThumbnail(audioPath, 'stop');
-                }
-                // Update gallery play button state
-                const galleryBtn = document.querySelector(`.gallery-play-btn[data-audio-path="${CSS.escape(audioPath)}"]`);
-                if (galleryBtn) galleryBtn.classList.remove('playing');
-            });
-
-            // Sync on seek/interaction
-            ws.on('seeking', (time) => {
-                if (fileType === 'video') {
-                    syncVideoThumbnail(audioPath, 'seek', time);
-                }
-            });
-
-            // Continuous time sync for smooth video playback
-            ws.on('timeupdate', (time) => {
-                if (fileType === 'video' && ws.isPlaying()) {
-                    syncVideoThumbnail(audioPath, 'timeupdate', time);
-                }
-            });
-
-            // "Play on Click": Seek and Play
-            ws.on('interaction', () => {
-                ws.play();
-            });
-
-            ws.on('error', (err) => {
-                console.error('Wavesurfer error:', err, 'for path:', audioPath);
-                if (typeof debugLog === 'function') debugLog(`Wavesurfer ERROR for ${audioPath.split('/').pop()}: ${err}`, 'error');
-            });
-
-            // If we were recreating a playing instance, resume it
-            // (Note: this is a bit complex for a first pass, let's just do standard init first)
-
-        } catch (e) {
-            console.error('Wavesurfer init error for:', audioPath, e);
+        if (pdb_createWaveformInstance(wrapper)) {
+            createdCount += 1;
         }
     });
+
+    if (typeof debugLog === 'function') {
+        debugLog(`Waveform initialization complete: reused=${reusedCount}, created=${createdCount}`, 'info');
+    }
 }
 
 // Sync video thumbnail with waveform playback
@@ -4480,94 +4504,14 @@ function initWaveformsInElement(container) {
 
     container.querySelectorAll('.waveform-wrapper').forEach(wrapper => {
         const audioPath = wrapper.getAttribute('data-audio-path');
-        const waveformContainer = wrapper.querySelector('.waveform-container');
-        const fileType = wrapper.getAttribute('data-file-type');
 
-        // Skip if already initialized
-        if (wavesurferInstances.has(audioPath)) {
+        // Reuse an existing decoded waveform when this folder content was re-rendered.
+        if (audioPath && pdb_reuseWaveformInstance(audioPath, wrapper)) {
             return;
         }
 
-        try {
-            const ws = WaveSurfer.create({
-                container: waveformContainer,
-                waveColor: '#6d6d6d',
-                progressColor: '#0078d4',
-                cursorColor: '#0078d4',
-                height: 24,
-                barWidth: 2,
-                barGap: 1,
-                barRadius: 2,
-                normalize: true,
-                interact: true,
-                autoplay: false,
-                cursorWidth: 2,
-                url: toFileUrl(audioPath)
-            });
-
-            // New waveform players inherit the shared preview volume.
-            ws.setVolume(settings.playbackVolume / 100);
-
-            wavesurferInstances.set(audioPath, ws);
-
-            ws.on('ready', () => {
-                if (typeof debugLog === 'function') debugLog(`Waveform ready: ${audioPath.split('/').pop()}`, 'success');
-            });
-
-            ws.on('play', () => {
-                currentlyPlayingAudio = audioPath;
-                updatePlayButtonState(audioPath, true);
-                for (const [otherPath, otherWs] of wavesurferInstances.entries()) {
-                    if (otherPath !== audioPath) otherWs.pause();
-                }
-                const audioPlayer = document.getElementById('audioPlayer');
-                if (audioPlayer && !audioPlayer.paused) audioPlayer.pause();
-
-                // Sync video thumbnail if this is a video file
-                if (fileType === 'video') {
-                    syncVideoThumbnail(audioPath, 'play', ws.getCurrentTime());
-                }
-            });
-
-            ws.on('pause', () => {
-                updatePlayButtonState(audioPath, false);
-                if (fileType === 'video') {
-                    syncVideoThumbnail(audioPath, 'pause');
-                }
-            });
-
-            ws.on('finish', () => {
-                updatePlayButtonState(audioPath, false);
-                if (fileType === 'video') {
-                    syncVideoThumbnail(audioPath, 'stop');
-                }
-            });
-
-            // Sync on seek
-            ws.on('seeking', (time) => {
-                if (fileType === 'video') {
-                    syncVideoThumbnail(audioPath, 'seek', time);
-                }
-            });
-
-            // Continuous time sync for smooth video playback
-            ws.on('timeupdate', (time) => {
-                if (fileType === 'video' && ws.isPlaying()) {
-                    syncVideoThumbnail(audioPath, 'timeupdate', time);
-                }
-            });
-
-            ws.on('interaction', () => {
-                ws.play();
-            });
-
-            ws.on('error', (err) => {
-                console.error('Wavesurfer error:', err, 'for path:', audioPath);
-            });
-
-        } catch (e) {
-            console.error('Wavesurfer init error for:', audioPath, e);
-        }
+        // Create only genuinely new waveforms for newly visible files.
+        pdb_createWaveformInstance(wrapper);
     });
 }
 
