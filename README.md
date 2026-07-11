@@ -257,19 +257,6 @@ Contributions are welcome! Feel free to submit issues or pull requests.
 - **Fix**: After removing extra databases and keeping only one, the root view now shows that remaining database correctly again.
 - **Change**: The debug log panel is now disabled by default for new installations.
 
-### v1.6.9 (2026-04-14)
-- **Fix**: After removing extra databases and keeping only one, the root view now shows that remaining database correctly again.
-- **Improvement**: Language selectors now show flag icons again for quicker recognition.
-
-### v1.6.8 (2026-04-14)
-- **Fix**: `Import to root folder only` now imports directly into the first displayed folder level again, even when multiple databases are configured.
-- **New Feature**: Added Deutsch, Español, Italiano, Português (Brasil), Русский, 日本語, and 简体中文 to the interface language list.
-- **Improvement**: Language selectors are now shown in native names with a shared alphabetical order.
-
-### v1.6.7 (2026-04-14)
-- **Improvement**: the main window now shows all configured databases directly in the top-level view, without needing a separate "open this database" action.
-- **Improvement**: when you go back from a database subfolder, the panel returns to the grouped home view automatically.
-
 ### v1.6.6 (2026-04-14)
 - **New Feature**: You can now add multiple database folders instead of a single root folder.
 - **New Feature**: Each database can have its own custom display name in the plugin.
