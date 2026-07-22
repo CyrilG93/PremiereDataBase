@@ -53,7 +53,7 @@
         "folderNamePlaceholder": "Nom du dossier",
         "assignFolder": "Assigner un dossier Premiere",
         "assignFolderPath": "Chemin du dossier Premiere",
-        "assignFolderPlaceholder": "ex : ELEMENTS/STOCK",
+        "assignFolderPlaceholder": "Dossier/Sous-dossier",
         "assignFolderRecent": "Dossiers utilisés précédemment",
         "assignFolderCurrent": "Actuellement assigné à :",
         "assignFolderAutomatic": "Utilise actuellement la structure de dossiers automatique.",

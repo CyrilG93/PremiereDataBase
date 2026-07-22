@@ -53,7 +53,7 @@
         "folderNamePlaceholder": "Folder name",
         "assignFolder": "Assign Premiere folder",
         "assignFolderPath": "Premiere folder path",
-        "assignFolderPlaceholder": "e.g. ELEMENTS/STOCK",
+        "assignFolderPlaceholder": "Folder/Subfolder",
         "assignFolderRecent": "Previously used folders",
         "assignFolderCurrent": "Currently assigned to:",
         "assignFolderAutomatic": "Currently using the automatic folder structure.",
