@@ -55,6 +55,9 @@
         "assignFolderPath": "Premiere folder path",
         "assignFolderPlaceholder": "e.g. ELEMENTS/STOCK",
         "assignFolderRecent": "Previously used folders",
+        "assignFolderCurrent": "Currently assigned to:",
+        "assignFolderAutomatic": "Currently using the automatic folder structure.",
+        "assignFolderMixed": "Currently assigned to multiple folders:",
         "deleteConfirm": "Are you sure you want to delete this?"
     },
     "context": {

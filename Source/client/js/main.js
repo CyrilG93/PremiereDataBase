@@ -205,6 +205,9 @@ var translations = {
             assignFolderRecent: "Previously used folders",
             assignFolderFiles: "Assign the selected file(s) to a Premiere folder.",
             assignFolderFolder: "Assign this folder and all its contents to a Premiere folder.",
+            assignFolderCurrent: "Currently assigned to:",
+            assignFolderAutomatic: "Currently using the automatic folder structure.",
+            assignFolderMixed: "Currently assigned to multiple folders:",
             deleteConfirm: "Are you sure you want to delete this?"
         },
         context: {
@@ -312,6 +315,9 @@ var translations = {
             assignFolderRecent: "Dossiers utilisés précédemment",
             assignFolderFiles: "Assignez le ou les fichiers sélectionnés à un dossier Premiere.",
             assignFolderFolder: "Assignez ce dossier et tout son contenu à un dossier Premiere.",
+            assignFolderCurrent: "Actuellement assigné à :",
+            assignFolderAutomatic: "Utilise actuellement la structure de dossiers automatique.",
+            assignFolderMixed: "Actuellement assigné à plusieurs dossiers :",
             deleteConfirm: "Êtes-vous sûr de vouloir supprimer ceci ?"
         },
         context: {
@@ -1612,6 +1618,16 @@ function pdb_getAssignedImportBinPath(file) {
     const matchingFolderAssignments = assignments.filter((assignment) =>
         assignment.sourceType === 'folder' && assignment.rootId === file.rootId
         && (file.folderPath === assignment.sourcePath || file.folderPath.indexOf(assignment.sourcePath + '/') === 0)
+    ).sort((left, right) => right.sourcePath.length - left.sourcePath.length);
+
+    return matchingFolderAssignments.length ? matchingFolderAssignments[0].binPath : '';
+}
+
+// Resolve the effective bin for a folder, including a destination inherited from one of its parent folders.
+function pdb_getAssignedImportBinPathForFolder(rootId, folderPath) {
+    const matchingFolderAssignments = (settings.importFolderAssignments || []).filter((assignment) =>
+        assignment.sourceType === 'folder' && assignment.rootId === rootId
+        && (folderPath === assignment.sourcePath || folderPath.indexOf(assignment.sourcePath + '/') === 0)
     ).sort((left, right) => right.sourcePath.length - left.sourcePath.length);
 
     return matchingFolderAssignments.length ? matchingFolderAssignments[0].binPath : '';
@@ -4962,6 +4978,29 @@ function pdb_renderImportFolderHistory() {
         + history.map((binPath) => `<button class="assign-folder-recent-item" type="button" data-bin-path="${escapeHtml(binPath)}" title="${escapeHtml(binPath)}">${escapeHtml(binPath)}</button>`).join('');
 }
 
+// Resolve all current destination paths so the modal can show the rule that will be used on import.
+function pdb_getCurrentImportAssignmentPaths(targets) {
+    const assignedPaths = new Set();
+
+    targets.forEach((target) => {
+        if (target.sourceType === 'folder') {
+            const folderBinPath = pdb_getAssignedImportBinPathForFolder(target.rootId, target.sourcePath);
+            if (folderBinPath) {
+                assignedPaths.add(folderBinPath);
+            }
+            return;
+        }
+
+        const file = allFiles.find((candidate) => candidate.rootId === target.rootId && candidate.path === target.sourcePath);
+        const fileBinPath = file ? pdb_getAssignedImportBinPath(file) : '';
+        if (fileBinPath) {
+            assignedPaths.add(fileBinPath);
+        }
+    });
+
+    return Array.from(assignedPaths);
+}
+
 // Open the assignment picker for one folder or for the current multi-file selection.
 function pdb_openAssignFolderModal() {
     const menu = document.getElementById('contextMenu');
@@ -4971,8 +5010,18 @@ function pdb_openAssignFolderModal() {
     }
 
     const isFolderAssignment = pendingImportAssignmentTargets.length === 1 && pendingImportAssignmentTargets[0].sourceType === 'folder';
+    const currentAssignmentPaths = pdb_getCurrentImportAssignmentPaths(pendingImportAssignmentTargets);
+    const currentAssignmentEl = document.getElementById('assignFolderCurrent');
     document.getElementById('assignFolderDescription').textContent = t(isFolderAssignment ? 'modal.assignFolderFolder' : 'modal.assignFolderFiles');
-    document.getElementById('assignFolderPath').value = '';
+    // Pre-fill a shared destination; otherwise make the mixed state explicit before replacing it.
+    document.getElementById('assignFolderPath').value = currentAssignmentPaths.length === 1 ? currentAssignmentPaths[0] : '';
+    if (currentAssignmentPaths.length === 1) {
+        currentAssignmentEl.textContent = `${t('modal.assignFolderCurrent')} ${currentAssignmentPaths[0]}`;
+    } else if (currentAssignmentPaths.length > 1) {
+        currentAssignmentEl.textContent = `${t('modal.assignFolderMixed')} ${currentAssignmentPaths.join(', ')}`;
+    } else {
+        currentAssignmentEl.textContent = t('modal.assignFolderAutomatic');
+    }
     pdb_renderImportFolderHistory();
     document.getElementById('assignFolderModal').classList.add('visible');
     hideContextMenu();

@@ -22,6 +22,7 @@ const requiredHtmlHooks = [
     'newFolderBtn',
     'addToDbBtn',
     'assignFolderModal',
+    'assignFolderCurrent',
     'contextAssignFolder',
     'addSingleImportToTimeline',
     'sizeSlider',
@@ -257,9 +258,11 @@ function validateImportFolderAssignments() {
         'importFolderHistory: []',
         'function pdb_normalizePremiereBinPath',
         'function pdb_getAssignedImportBinPath',
+        'function pdb_getCurrentImportAssignmentPaths',
         'function pdb_openAssignFolderModal',
         "document.getElementById('contextAssignFolder').addEventListener('click', pdb_openAssignFolderModal)",
         'const assignedBinPath = pdb_getAssignedImportBinPath(file);',
+        "currentAssignmentEl.textContent = `${t('modal.assignFolderCurrent')} ${currentAssignmentPaths[0]}`;",
         'if (shouldPrefixRootBin && !hasAssignedBinPath)'
     ];
 

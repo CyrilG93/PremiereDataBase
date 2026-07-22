@@ -1647,6 +1647,18 @@ main {
     line-height: 1.4;
 }
 
+/* Highlight the destination currently resolved for the source being edited. */
+.assign-folder-current {
+    margin: 0 0 var(--spacing-md);
+    padding: var(--spacing-sm);
+    color: var(--text-primary);
+    font-size: 12px;
+    line-height: 1.4;
+    background: var(--bg-hover);
+    border-left: 2px solid var(--accent-primary);
+    border-radius: var(--radius-sm);
+}
+
 .assign-folder-modal .modal-content label {
     display: block;
     margin-bottom: var(--spacing-xs);

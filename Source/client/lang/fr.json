@@ -55,6 +55,9 @@
         "assignFolderPath": "Chemin du dossier Premiere",
         "assignFolderPlaceholder": "ex : ELEMENTS/STOCK",
         "assignFolderRecent": "Dossiers utilisés précédemment",
+        "assignFolderCurrent": "Actuellement assigné à :",
+        "assignFolderAutomatic": "Utilise actuellement la structure de dossiers automatique.",
+        "assignFolderMixed": "Actuellement assigné à plusieurs dossiers :",
         "deleteConfirm": "Êtes-vous sûr de vouloir supprimer ceci ?"
     },
     "context": {
