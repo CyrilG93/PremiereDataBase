@@ -2,7 +2,7 @@
 
 A powerful media database browser extension for Adobe Premiere Pro. Organize, search, and import media files from one or more database folders directly into your Premiere Pro projects.
 
-![Version](https://img.shields.io/badge/version-1.8.5-blue)
+![Version](https://img.shields.io/badge/version-1.8.6-blue)
 ![Premiere Pro](https://img.shields.io/badge/Premiere%20Pro-2023%2B-purple)
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)
 
@@ -33,6 +33,8 @@ A powerful media database browser extension for Adobe Premiere Pro. Organize, se
 - Multi-select files for batch import
 - **Automatic bin creation** matching your database folder structure
   - Example: `DATABASE/ELEMENTS/TEST/clip.mp4` → Creates `ELEMENTS/TEST` bin in Premiere
+- **Custom Premiere folders**: right-click a file selection or database folder to assign a destination such as `ELEMENTS/STOCK`; previously used destinations can be selected again
+- Folder assignments apply to their contents and nested folders, while file assignments take priority for individual files
 - **Import to root folder only** still imports directly into the first visible folder level, even when multiple databases are configured
 - Optional automatic timeline placement for a single imported file at the playhead
 - Compatibility fallback for single-file imports rejected by the Premiere host bridge
@@ -154,6 +156,7 @@ A powerful media database browser extension for Adobe Premiere Pro. Organize, se
 - **Import Files**: Select files and click **Import**, or double-click a file
 - **Import Folder**: Right-click a folder in the browser and select **Import Folder** to recursively import all its content
 - **Smart Bins**: Files are imported into bins that match their folder structure
+- **Custom destination**: Right-click a folder, file, or selected group of files and choose **Assign Premiere folder**. Enter a path such as `ELEMENTS/STOCK`, or choose a previously used path. Use **Use automatic folder** to return to the default structure.
 - **Timeline option**: Enable it in Settings to place single-file imports at the playhead automatically
 
 ### Moving Files (Drag & Drop)
@@ -173,7 +176,7 @@ A powerful media database browser extension for Adobe Premiere Pro. Organize, se
 ### Managing Mdeia
 
 - **Favorites**: Click the ⭐ icon to mark files. Right-click for context menu options.
-- **Context Menu**: Right-click files/folders to Open in Explorer, Delete, or Import Folder.
+- **Context Menu**: Right-click files/folders to Open in Explorer, Delete, Import Folder, or assign a Premiere destination.
 
 ## ⚙️ Settings
 

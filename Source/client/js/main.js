@@ -155,6 +155,8 @@ var translations = {
             save: "Save",
             cancel: "Cancel",
             create: "Create",
+            assign: "Assign",
+            useAutomatic: "Use automatic folder",
             addToDb: "Add to DB"
         },
         settings: {
@@ -197,6 +199,12 @@ var translations = {
         modal: {
             newFolder: "New Folder",
             folderNamePlaceholder: "Folder name",
+            assignFolder: "Assign Premiere folder",
+            assignFolderPath: "Premiere folder path",
+            assignFolderPlaceholder: "e.g. ELEMENTS/STOCK",
+            assignFolderRecent: "Previously used folders",
+            assignFolderFiles: "Assign the selected file(s) to a Premiere folder.",
+            assignFolderFolder: "Assign this folder and all its contents to a Premiere folder.",
             deleteConfirm: "Are you sure you want to delete this?"
         },
         context: {
@@ -204,6 +212,7 @@ var translations = {
             removeFavorite: "Remove from favorites",
             openFolder: "Open in Finder",
             importFolder: "Import Folder",
+            assignFolder: "Assign Premiere folder",
             delete: "Delete"
         },
         status: {
@@ -212,6 +221,9 @@ var translations = {
             importing: "Importing files...",
             importSuccess: "files imported successfully",
             importError: "Import failed",
+            assignmentSaved: "Premiere folder assigned",
+            assignmentCleared: "Automatic folder restored",
+            invalidFolderPath: "Enter a valid Premiere folder path",
             timelineAdded: "and added to the timeline",
             timelineNotAdded: "The file was imported but could not be added to the timeline",
             saved: "Settings saved",
@@ -250,6 +262,8 @@ var translations = {
             save: "Enregistrer",
             cancel: "Annuler",
             create: "Créer",
+            assign: "Assigner",
+            useAutomatic: "Utiliser le dossier automatique",
             addToDb: "Ajouter à la base"
         },
         settings: {
@@ -292,6 +306,12 @@ var translations = {
         modal: {
             newFolder: "Nouveau dossier",
             folderNamePlaceholder: "Nom du dossier",
+            assignFolder: "Assigner un dossier Premiere",
+            assignFolderPath: "Chemin du dossier Premiere",
+            assignFolderPlaceholder: "ex : ELEMENTS/STOCK",
+            assignFolderRecent: "Dossiers utilisés précédemment",
+            assignFolderFiles: "Assignez le ou les fichiers sélectionnés à un dossier Premiere.",
+            assignFolderFolder: "Assignez ce dossier et tout son contenu à un dossier Premiere.",
             deleteConfirm: "Êtes-vous sûr de vouloir supprimer ceci ?"
         },
         context: {
@@ -299,6 +319,7 @@ var translations = {
             removeFavorite: "Retirer des favoris",
             openFolder: "Ouvrir dans le Finder",
             importFolder: "Importer le dossier",
+            assignFolder: "Assigner un dossier Premiere",
             delete: "Supprimer"
         },
         status: {
@@ -307,6 +328,9 @@ var translations = {
             importing: "Import des fichiers...",
             importSuccess: "fichiers importés avec succès",
             importError: "Échec de l'import",
+            assignmentSaved: "Dossier Premiere assigné",
+            assignmentCleared: "Dossier automatique rétabli",
+            invalidFolderPath: "Saisissez un chemin de dossier Premiere valide",
             timelineAdded: "et ajouté à la timeline",
             timelineNotAdded: "Le fichier a été importé mais n'a pas pu être ajouté à la timeline",
             saved: "Paramètres enregistrés",
@@ -1020,6 +1044,8 @@ var defaultSettings = {
     consolidationDepth: 0,  // 0 = next to project file, 1 = one folder up, etc.
     flattenImportPath: false, // Only use first-level folder for bin path
     addSingleImportToTimeline: false, // Add one imported file at the playhead
+    importFolderAssignments: [], // Optional source-to-Premiere-bin rules
+    importFolderHistory: [], // Recently used Premiere bin paths for the assignment modal
     bannedExtensions: ['.txt', '.pdf', '.zip', '.rar', '.exe', '.doc', '.docx', '.prproj'],
     excludedFolderNames: ['.git', 'node_modules', '__MACOSX', 'Adobe Premiere Pro Auto-Save'],
     debugMode: false, // Keep the debug log panel hidden by default on new installs
@@ -1043,6 +1069,7 @@ var searchQuery = '';
 var searchDebounceTimer = null;
 var saveSettingsTimer = null;
 var contextMenuFile = '';     // Track the currently opened context menu target
+var pendingImportAssignmentTargets = []; // Source entries currently being assigned in the modal
 var currentlyPlayingAudio = null; // Path of currently playing audio file
 var expandedFolders = new Set(); // Folders that are expanded in list view
 var wavesurferInstances = new Map(); // Map of audioPath -> Wavesurfer instance
@@ -1509,9 +1536,85 @@ function pdb_normalizeSettings(rawSettings) {
     const mergedSettings = { ...defaultSettings, ...rawSettings };
     mergedSettings.databaseRoots = pdb_normalizeDatabaseRoots(mergedSettings);
     mergedSettings.databasePath = mergedSettings.databaseRoots[0] ? mergedSettings.databaseRoots[0].path : '';
+    // Discard malformed saved assignment rules before they can affect an import.
+    mergedSettings.importFolderAssignments = pdb_normalizeImportFolderAssignments(mergedSettings.importFolderAssignments);
+    // Keep a small, clean history for the custom CEP picker.
+    mergedSettings.importFolderHistory = pdb_normalizeImportFolderHistory(mergedSettings.importFolderHistory);
     // Clamp persisted values so every media API receives a valid volume.
     mergedSettings.playbackVolume = Math.max(0, Math.min(100, Number(mergedSettings.playbackVolume) || 0));
     return mergedSettings;
+}
+
+// Normalize a user-entered Premiere bin path while allowing nested bins such as ELEMENTS/STOCK.
+function pdb_normalizePremiereBinPath(value) {
+    const normalizedPath = String(value || '').trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').replace(/\/{2,}/g, '/');
+    if (!normalizedPath) {
+        return '';
+    }
+
+    const parts = normalizedPath.split('/');
+    if (parts.some((part) => !part || part === '.' || part === '..')) {
+        return '';
+    }
+
+    return parts.join('/');
+}
+
+// Keep only valid, unique source-to-bin assignments from persistent settings.
+function pdb_normalizeImportFolderAssignments(rawAssignments) {
+    const seenAssignments = new Set();
+    if (!Array.isArray(rawAssignments)) {
+        return [];
+    }
+
+    return rawAssignments.map((assignment) => {
+        const sourceType = assignment && assignment.sourceType === 'folder' ? 'folder' : 'file';
+        const rootId = String((assignment && assignment.rootId) || '');
+        const sourcePath = String((assignment && assignment.sourcePath) || '').replace(/\\/g, '/').replace(/\/+$/, '');
+        const binPath = pdb_normalizePremiereBinPath(assignment && assignment.binPath);
+        const assignmentKey = [sourceType, rootId, sourcePath].join('::');
+
+        if (!rootId || !sourcePath || !binPath || seenAssignments.has(assignmentKey)) {
+            return null;
+        }
+
+        seenAssignments.add(assignmentKey);
+        return { sourceType: sourceType, rootId: rootId, sourcePath: sourcePath, binPath: binPath };
+    }).filter(Boolean);
+}
+
+// Keep recently used bins unique and bounded so the picker remains compact in CEP.
+function pdb_normalizeImportFolderHistory(rawHistory) {
+    const seenPaths = new Set();
+    if (!Array.isArray(rawHistory)) {
+        return [];
+    }
+
+    return rawHistory.map(pdb_normalizePremiereBinPath).filter((binPath) => {
+        if (!binPath || seenPaths.has(binPath)) {
+            return false;
+        }
+        seenPaths.add(binPath);
+        return true;
+    }).slice(0, 20);
+}
+
+// Resolve an exact file assignment first, then the deepest matching assigned source folder.
+function pdb_getAssignedImportBinPath(file) {
+    const assignments = settings.importFolderAssignments || [];
+    const exactFileAssignment = assignments.find((assignment) =>
+        assignment.sourceType === 'file' && assignment.rootId === file.rootId && assignment.sourcePath === file.path
+    );
+    if (exactFileAssignment) {
+        return exactFileAssignment.binPath;
+    }
+
+    const matchingFolderAssignments = assignments.filter((assignment) =>
+        assignment.sourceType === 'folder' && assignment.rootId === file.rootId
+        && (file.folderPath === assignment.sourcePath || file.folderPath.indexOf(assignment.sourcePath + '/') === 0)
+    ).sort((left, right) => right.sourcePath.length - left.sourcePath.length);
+
+    return matchingFolderAssignments.length ? matchingFolderAssignments[0].binPath : '';
 }
 
 // Apply the shared toolbar volume to current and future audio/video previews.
@@ -4648,16 +4751,23 @@ async function performImport(files) {
         const filesToImport = files.map(file => {
             // Calculate bin path (excluding database root folder name)
             let folderBinPath = file.folderPath || '';
+            const assignedBinPath = pdb_getAssignedImportBinPath(file);
+            const hasAssignedBinPath = Boolean(assignedBinPath);
+
+            // An explicit assignment always wins over the automatic database folder structure.
+            if (hasAssignedBinPath) {
+                folderBinPath = assignedBinPath;
+            }
 
             // If flatten option is enabled, only keep first folder segment
-            if (settings.flattenImportPath && folderBinPath) {
+            if (!hasAssignedBinPath && settings.flattenImportPath && folderBinPath) {
                 const parts = folderBinPath.split('/');
                 folderBinPath = parts[0] || '';
             }
 
             const binParts = [];
             // Keep the legacy "root folder only" behavior even when files come from several databases.
-            if (shouldPrefixRootBin) {
+            if (shouldPrefixRootBin && !hasAssignedBinPath) {
                 const rootBinName = pdb_getSafeBinSegment(file.rootName || pdb_getDefaultDatabaseName(file.rootPath));
                 if (rootBinName) {
                     binParts.push(rootBinName);
@@ -4816,6 +4926,98 @@ function getProjectPath() {
 // CONTEXT MENU
 // ============================================================================
 // ============================================================================
+// Return the selected files when a selected file was right-clicked, otherwise return that single file.
+function pdb_getContextAssignmentTargets(menu) {
+    const itemPath = menu.dataset.filePath || '';
+    const type = menu.dataset.type || '';
+    const rootId = menu.dataset.rootId || '';
+
+    if (type === 'folder') {
+        return [{ sourceType: 'folder', rootId: rootId, sourcePath: menu.dataset.relativePath || '' }];
+    }
+
+    const selectedTargets = selectedFiles.has(itemPath)
+        ? allFiles.filter((file) => selectedFiles.has(file.path)).map((file) => ({
+            sourceType: 'file', rootId: file.rootId, sourcePath: file.path
+        }))
+        : [{ sourceType: 'file', rootId: rootId, sourcePath: itemPath }];
+
+    return selectedTargets.filter((target) => target.rootId && target.sourcePath);
+}
+
+// Populate the custom picker with paths that were used previously in this project.
+function pdb_renderImportFolderHistory() {
+    const historyContainer = document.getElementById('assignFolderRecent');
+    if (!historyContainer) {
+        return;
+    }
+
+    const history = settings.importFolderHistory || [];
+    if (!history.length) {
+        historyContainer.innerHTML = '';
+        return;
+    }
+
+    historyContainer.innerHTML = `<span class="assign-folder-recent-label">${escapeHtml(t('modal.assignFolderRecent'))}</span>`
+        + history.map((binPath) => `<button class="assign-folder-recent-item" type="button" data-bin-path="${escapeHtml(binPath)}" title="${escapeHtml(binPath)}">${escapeHtml(binPath)}</button>`).join('');
+}
+
+// Open the assignment picker for one folder or for the current multi-file selection.
+function pdb_openAssignFolderModal() {
+    const menu = document.getElementById('contextMenu');
+    pendingImportAssignmentTargets = pdb_getContextAssignmentTargets(menu);
+    if (!pendingImportAssignmentTargets.length) {
+        return;
+    }
+
+    const isFolderAssignment = pendingImportAssignmentTargets.length === 1 && pendingImportAssignmentTargets[0].sourceType === 'folder';
+    document.getElementById('assignFolderDescription').textContent = t(isFolderAssignment ? 'modal.assignFolderFolder' : 'modal.assignFolderFiles');
+    document.getElementById('assignFolderPath').value = '';
+    pdb_renderImportFolderHistory();
+    document.getElementById('assignFolderModal').classList.add('visible');
+    hideContextMenu();
+    setTimeout(() => document.getElementById('assignFolderPath').focus(), 0);
+}
+
+// Close the picker without changing the saved assignments.
+function pdb_closeAssignFolderModal() {
+    pendingImportAssignmentTargets = [];
+    document.getElementById('assignFolderModal').classList.remove('visible');
+}
+
+// Persist or remove the rules selected in the assignment picker.
+function pdb_saveImportFolderAssignment(useAutomaticFolder) {
+    const binPath = useAutomaticFolder ? '' : pdb_normalizePremiereBinPath(document.getElementById('assignFolderPath').value);
+    if (!useAutomaticFolder && !binPath) {
+        showStatus(t('status.invalidFolderPath'), 'error');
+        return;
+    }
+
+    const targetKeys = new Set(pendingImportAssignmentTargets.map((target) => [target.sourceType, target.rootId, target.sourcePath].join('::')));
+    const remainingAssignments = (settings.importFolderAssignments || []).filter((assignment) =>
+        !targetKeys.has([assignment.sourceType, assignment.rootId, assignment.sourcePath].join('::'))
+    );
+
+    if (!useAutomaticFolder) {
+        pendingImportAssignmentTargets.forEach((target) => {
+            remainingAssignments.push({
+                sourceType: target.sourceType,
+                rootId: target.rootId,
+                sourcePath: target.sourcePath,
+                binPath: binPath
+            });
+        });
+        // Put the new destination first so it is the easiest option to reuse.
+        settings.importFolderHistory = pdb_normalizeImportFolderHistory([binPath].concat(settings.importFolderHistory || []));
+    }
+
+    settings.importFolderAssignments = pdb_normalizeImportFolderAssignments(remainingAssignments);
+    pdb_writeSettingsToFile(settings);
+    localStorage.setItem('databaseSettings', JSON.stringify(settings));
+    pdb_closeAssignFolderModal();
+    showStatus(t(useAutomaticFolder ? 'status.assignmentCleared' : 'status.assignmentSaved'), 'success');
+}
+
 function showContextMenu(event, filePath, type) {
     const contextData = typeof filePath === 'object'
         ? filePath
@@ -4829,17 +5031,20 @@ function showContextMenu(event, filePath, type) {
     const addFavBtn = document.getElementById('contextAddFavorite');
     const removeFavBtn = document.getElementById('contextRemoveFavorite');
     const importFolderBtn = document.getElementById('contextImportFolder');
+    const assignFolderBtn = document.getElementById('contextAssignFolder');
 
     if (contextData.type === 'folder') {
         // Folders cannot be favorited currently
         addFavBtn.classList.add('hidden');
         removeFavBtn.classList.add('hidden');
         importFolderBtn.classList.remove('hidden');
+        assignFolderBtn.classList.remove('hidden');
     } else {
         const isFavorite = favorites.has(contextData.itemPath);
         addFavBtn.classList.toggle('hidden', isFavorite);
         removeFavBtn.classList.toggle('hidden', !isFavorite);
         importFolderBtn.classList.add('hidden');
+        assignFolderBtn.classList.remove('hidden');
     }
 
     // Position menu
@@ -5035,6 +5240,23 @@ function init() {
     document.getElementById('cancelNewFolder').addEventListener('click', closeNewFolderModal);
     document.getElementById('confirmNewFolder').addEventListener('click', createFolder);
 
+    // Assignment modal controls keep custom Premiere destinations persistent across panel reloads.
+    document.getElementById('closeAssignFolderModal').addEventListener('click', pdb_closeAssignFolderModal);
+    document.getElementById('cancelAssignFolder').addEventListener('click', pdb_closeAssignFolderModal);
+    document.getElementById('confirmAssignFolder').addEventListener('click', () => pdb_saveImportFolderAssignment(false));
+    document.getElementById('clearAssignFolder').addEventListener('click', () => pdb_saveImportFolderAssignment(true));
+    document.getElementById('assignFolderPath').addEventListener('keypress', (event) => {
+        if (event.key === 'Enter') {
+            pdb_saveImportFolderAssignment(false);
+        }
+    });
+    document.getElementById('assignFolderRecent').addEventListener('click', (event) => {
+        const historyButton = event.target.closest('.assign-folder-recent-item');
+        if (historyButton) {
+            document.getElementById('assignFolderPath').value = historyButton.getAttribute('data-bin-path') || '';
+        }
+    });
+
     // Debug panel clear button
     document.getElementById('debugClearBtn').addEventListener('click', clearDebugLogs);
 
@@ -5091,6 +5313,7 @@ function init() {
         importFolder(folderKey);
         hideContextMenu();
     });
+    document.getElementById('contextAssignFolder').addEventListener('click', pdb_openAssignFolderModal);
     document.getElementById('contextDelete').addEventListener('click', () => {
         const path = document.getElementById('contextMenu').dataset.absolutePath;
 

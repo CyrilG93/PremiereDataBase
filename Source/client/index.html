@@ -462,6 +462,31 @@
             </div>
         </div>
 
+        <!-- Assign Premiere destination modal -->
+        <div class="modal-overlay" id="assignFolderModal">
+            <div class="modal assign-folder-modal">
+                <div class="modal-header">
+                    <h3 data-i18n="modal.assignFolder">Assign Premiere folder</h3>
+                    <button class="close-btn" id="closeAssignFolderModal" type="button">
+                        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </button>
+                </div>
+                <div class="modal-content">
+                    <p class="assign-folder-description" id="assignFolderDescription"></p>
+                    <label for="assignFolderPath" data-i18n="modal.assignFolderPath">Premiere folder path</label>
+                    <input type="text" id="assignFolderPath" data-i18n-placeholder="modal.assignFolderPlaceholder" placeholder="e.g. ELEMENTS/STOCK">
+                    <div class="assign-folder-recent" id="assignFolderRecent"></div>
+                </div>
+                <div class="modal-actions">
+                    <button class="modal-btn secondary" id="clearAssignFolder" type="button" data-i18n="buttons.useAutomatic">Use automatic folder</button>
+                    <button class="modal-btn secondary" id="cancelAssignFolder" type="button" data-i18n="buttons.cancel">Cancel</button>
+                    <button class="modal-btn primary" id="confirmAssignFolder" type="button" data-i18n="buttons.assign">Assign</button>
+                </div>
+            </div>
+        </div>
+
         <!-- Context Menu -->
         <div class="context-menu" id="contextMenu">
             <button class="context-menu-item" id="contextAddFavorite" data-i18n="context.addFavorite">Add to
@@ -473,6 +498,9 @@
             </button>
             <button class="context-menu-item" id="contextImportFolder">
                 <span class="context-icon">⬇️</span> <span data-i18n="context.importFolder">Import Folder</span>
+            </button>
+            <button class="context-menu-item" id="contextAssignFolder">
+                <span class="context-icon">📌</span> <span data-i18n="context.assignFolder">Assign Premiere folder</span>
             </button>
             <button class="context-menu-item delete" id="contextDelete">
                 <span class="context-icon">🗑️</span> <span data-i18n="context.delete">Delete</span>

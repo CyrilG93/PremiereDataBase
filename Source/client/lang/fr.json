@@ -19,6 +19,8 @@
         "save": "Enregistrer",
         "cancel": "Annuler",
         "create": "Créer",
+        "assign": "Assigner",
+        "useAutomatic": "Utiliser le dossier automatique",
         "addToDb": "Ajouter à la base"
     },
     "settings": {
@@ -49,6 +51,10 @@
     "modal": {
         "newFolder": "Nouveau dossier",
         "folderNamePlaceholder": "Nom du dossier",
+        "assignFolder": "Assigner un dossier Premiere",
+        "assignFolderPath": "Chemin du dossier Premiere",
+        "assignFolderPlaceholder": "ex : ELEMENTS/STOCK",
+        "assignFolderRecent": "Dossiers utilisés précédemment",
         "deleteConfirm": "Êtes-vous sûr de vouloir supprimer ceci ?"
     },
     "context": {
@@ -56,6 +62,7 @@
         "removeFavorite": "Retirer des favoris",
         "openFolder": "Ouvrir dans le Finder",
         "importFolder": "Importer le dossier",
+        "assignFolder": "Assigner un dossier Premiere",
         "delete": "Supprimer"
     },
     "status": {
@@ -64,6 +71,9 @@
         "importing": "Import des fichiers...",
         "importSuccess": "fichiers importés avec succès",
         "importError": "Échec de l'import",
+        "assignmentSaved": "Dossier Premiere assigné",
+        "assignmentCleared": "Dossier automatique rétabli",
+        "invalidFolderPath": "Saisissez un chemin de dossier Premiere valide",
         "saved": "Paramètres enregistrés",
         "folderCreated": "Dossier créé",
         "folderDeleted": "Dossier supprimé",

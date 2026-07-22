@@ -1639,6 +1639,53 @@ main {
     color: var(--text-primary);
 }
 
+/* Keep saved Premiere destination choices readable inside the assignment modal. */
+.assign-folder-description {
+    margin: 0 0 var(--spacing-md);
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.assign-folder-modal .modal-content label {
+    display: block;
+    margin-bottom: var(--spacing-xs);
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.assign-folder-recent {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-xs);
+    max-height: 112px;
+    margin-top: var(--spacing-md);
+    overflow-y: auto;
+}
+
+.assign-folder-recent-label {
+    width: 100%;
+    color: var(--text-secondary);
+    font-size: 11px;
+}
+
+.assign-folder-recent-item {
+    max-width: 100%;
+    padding: 4px 8px;
+    overflow: hidden;
+    color: var(--text-primary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background: var(--bg-hover);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+
+.assign-folder-recent-item:hover {
+    border-color: var(--accent-primary);
+}
+
 /* Context Menu */
 .context-menu {
     position: fixed;

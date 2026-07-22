@@ -21,6 +21,8 @@ const requiredHtmlHooks = [
     'addDatabaseRootBtn',
     'newFolderBtn',
     'addToDbBtn',
+    'assignFolderModal',
+    'contextAssignFolder',
     'addSingleImportToTimeline',
     'sizeSlider',
     'volumeSlider'
@@ -247,6 +249,27 @@ function validateImportBridgeRecovery() {
     }
 }
 
+// Keep explicit file and folder destinations wired into the normal import pipeline.
+function validateImportFolderAssignments() {
+    const clientSource = readText(path.join(sourceRoot, 'client', 'js', 'main.js'));
+    const requiredMarkers = [
+        'importFolderAssignments: []',
+        'importFolderHistory: []',
+        'function pdb_normalizePremiereBinPath',
+        'function pdb_getAssignedImportBinPath',
+        'function pdb_openAssignFolderModal',
+        "document.getElementById('contextAssignFolder').addEventListener('click', pdb_openAssignFolderModal)",
+        'const assignedBinPath = pdb_getAssignedImportBinPath(file);',
+        'if (shouldPrefixRootBin && !hasAssignedBinPath)'
+    ];
+
+    requiredMarkers.forEach((marker) => {
+        if (!clientSource.includes(marker)) {
+            failures.push(`Missing custom Premiere folder assignment marker: ${marker}`);
+        }
+    });
+}
+
 // Keep database scans safe for very large folders and filesystem link loops.
 function validateScanOverflowProtection() {
     const clientSource = readText(path.join(sourceRoot, 'client', 'js', 'main.js'));
@@ -444,6 +467,7 @@ validateHtmlHooks();
 validatePlaybackVolumeControl();
 validatePercentPathImport();
 validateImportBridgeRecovery();
+validateImportFolderAssignments();
 validateScanOverflowProtection();
 validateWaveformReuse();
 validateTimelineInsertion();
