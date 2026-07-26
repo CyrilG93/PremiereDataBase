@@ -237,6 +237,10 @@ Contributions are welcome! Feel free to submit issues or pull requests.
 
 ## 📝 Changelog
 
+### v1.8.10 (2026-07-26)
+- **New Feature**: Add reusable tags to files, selections, and folders to find media by keyword.
+- **Improvement**: Folder tags are inherited by their contents, and individual tags can be removed directly from the tag window.
+
 ### v1.8.5 (2026-07-11)
 - **Improvement**: The panel now follows Premiere Pro's current light or dark theme more closely.
 - **Improvement**: The version badge in the header is now clickable and opens the product page.
