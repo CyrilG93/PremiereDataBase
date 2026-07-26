@@ -288,6 +288,9 @@ function validateTagAssignments() {
         'pdb_getTagsForFile(file).some((tag) => tag.toLowerCase().includes(query))',
         'function pdb_openAssignTagsModal',
         'function pdb_saveTagAssignment',
+        'function pdb_renderCurrentTagChips',
+        'function pdb_removeTagFromInput',
+        "document.getElementById('assignTagsCurrent').addEventListener('click'",
         "document.getElementById('contextAssignTags').addEventListener('click', pdb_openAssignTagsModal)",
         "document.getElementById('assignTagsRecent').addEventListener('click'"
     ];

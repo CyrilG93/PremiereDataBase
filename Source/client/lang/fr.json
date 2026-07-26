@@ -69,6 +69,7 @@
         "assignTagsCurrent": "Tags actuels :",
         "assignTagsNone": "Aucun tag attribué pour le moment.",
         "assignTagsMixed": "Plusieurs ensembles de tags sont actuellement attribués.",
+        "removeTag": "Retirer le tag",
         "deleteConfirm": "Êtes-vous sûr de vouloir supprimer ceci ?"
     },
     "context": {

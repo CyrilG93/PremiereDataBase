@@ -1706,6 +1706,53 @@ main {
     line-height: 1.4;
 }
 
+/* Keep tags readable while exposing a small direct action to remove each one. */
+.assign-folder-current.has-tag-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-xs);
+}
+
+.assign-tags-current-label {
+    color: var(--text-secondary);
+}
+
+.assign-tag-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    padding: 3px 6px 3px 8px;
+    color: var(--text-primary);
+    font-size: 11px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.assign-tag-chip:hover {
+    border-color: var(--error);
+}
+
+.assign-tag-chip-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 1;
+    border-radius: 50%;
+}
+
+.assign-tag-chip:hover .assign-tag-chip-remove {
+    color: white;
+    background: var(--error);
+}
+
 /* Context Menu */
 .context-menu {
     position: fixed;

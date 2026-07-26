@@ -219,6 +219,7 @@ var translations = {
             assignTagsCurrent: "Current tags:",
             assignTagsNone: "No tags assigned yet.",
             assignTagsMixed: "Multiple tag sets are currently assigned.",
+            removeTag: "Remove tag",
             deleteConfirm: "Are you sure you want to delete this?"
         },
         context: {
@@ -342,6 +343,7 @@ var translations = {
             assignTagsCurrent: "Tags actuels :",
             assignTagsNone: "Aucun tag attribué pour le moment.",
             assignTagsMixed: "Plusieurs ensembles de tags sont actuellement attribués.",
+            removeTag: "Retirer le tag",
             deleteConfirm: "Êtes-vous sûr de vouloir supprimer ceci ?"
         },
         context: {
@@ -5216,6 +5218,35 @@ function pdb_getCurrentTagAssignmentSets(targets) {
     return Array.from(tagSets.values());
 }
 
+// Render each editable tag as a removable chip so tags can be adjusted without retyping the list.
+function pdb_renderCurrentTagChips(tags, isMixed) {
+    const currentTagsEl = document.getElementById('assignTagsCurrent');
+    currentTagsEl.classList.toggle('has-tag-chips', !isMixed && tags.length > 0);
+    if (isMixed) {
+        currentTagsEl.textContent = t('modal.assignTagsMixed');
+        return;
+    }
+
+    if (!tags.length) {
+        currentTagsEl.textContent = t('modal.assignTagsNone');
+        return;
+    }
+
+    currentTagsEl.innerHTML = `<span class="assign-tags-current-label">${escapeHtml(t('modal.assignTagsCurrent'))}</span>`
+        + tags.map((tag) => `<button class="assign-tag-chip" type="button" data-tag="${escapeHtml(tag)}" title="${escapeHtml(t('modal.removeTag'))}: ${escapeHtml(tag)}" aria-label="${escapeHtml(t('modal.removeTag'))}: ${escapeHtml(tag)}"><span>${escapeHtml(tag)}</span><span class="assign-tag-chip-remove" aria-hidden="true">×</span></button>`).join('');
+}
+
+// Remove one tag from the editable input before the user confirms the updated tag set.
+function pdb_removeTagFromInput(tag) {
+    const input = document.getElementById('assignTagsInput');
+    const tagKey = String(tag || '').toLowerCase();
+    const remainingTags = pdb_normalizeTags(input.value)
+        .filter((existingTag) => existingTag.toLowerCase() !== tagKey);
+    input.value = remainingTags.join(', ');
+    pdb_renderCurrentTagChips(remainingTags, false);
+    input.focus();
+}
+
 // Open the tag picker for one folder or for the current multi-file selection.
 function pdb_openAssignTagsModal() {
     const menu = document.getElementById('contextMenu');
@@ -5226,17 +5257,9 @@ function pdb_openAssignTagsModal() {
 
     const isFolderAssignment = pendingTagAssignmentTargets.length === 1 && pendingTagAssignmentTargets[0].sourceType === 'folder';
     const currentTagSets = pdb_getCurrentTagAssignmentSets(pendingTagAssignmentTargets);
-    const currentTagsEl = document.getElementById('assignTagsCurrent');
     document.getElementById('assignTagsDescription').textContent = t(isFolderAssignment ? 'modal.assignTagsFolder' : 'modal.assignTagsFiles');
     document.getElementById('assignTagsInput').value = currentTagSets.length === 1 ? currentTagSets[0].join(', ') : '';
-
-    if (currentTagSets.length === 1 && currentTagSets[0].length) {
-        currentTagsEl.textContent = `${t('modal.assignTagsCurrent')} ${currentTagSets[0].join(', ')}`;
-    } else if (currentTagSets.length > 1) {
-        currentTagsEl.textContent = t('modal.assignTagsMixed');
-    } else {
-        currentTagsEl.textContent = t('modal.assignTagsNone');
-    }
+    pdb_renderCurrentTagChips(currentTagSets.length === 1 ? currentTagSets[0] : [], currentTagSets.length > 1);
 
     pdb_renderTagHistory();
     document.getElementById('assignTagsModal').classList.add('visible');
@@ -5259,6 +5282,7 @@ function pdb_appendRecentTag(tag) {
         tags.push(tag);
     }
     input.value = tags.join(', ');
+    pdb_renderCurrentTagChips(tags, false);
     input.focus();
 }
 
@@ -5540,6 +5564,16 @@ function init() {
     document.getElementById('assignTagsInput').addEventListener('keypress', (event) => {
         if (event.key === 'Enter') {
             pdb_saveTagAssignment();
+        }
+    });
+    document.getElementById('assignTagsInput').addEventListener('input', (event) => {
+        // Keep removable chips synchronized with manual tag edits.
+        pdb_renderCurrentTagChips(pdb_normalizeTags(event.target.value), false);
+    });
+    document.getElementById('assignTagsCurrent').addEventListener('click', (event) => {
+        const tagButton = event.target.closest('.assign-tag-chip');
+        if (tagButton) {
+            pdb_removeTagFromInput(tagButton.getAttribute('data-tag') || '');
         }
     });
     document.getElementById('assignTagsRecent').addEventListener('click', (event) => {
