@@ -24,6 +24,9 @@ const requiredHtmlHooks = [
     'assignFolderModal',
     'assignFolderCurrent',
     'contextAssignFolder',
+    'assignTagsModal',
+    'assignTagsInput',
+    'contextAssignTags',
     'addSingleImportToTimeline',
     'sizeSlider',
     'volumeSlider'
@@ -273,6 +276,93 @@ function validateImportFolderAssignments() {
     });
 }
 
+// Keep searchable file and folder tags wired into persistent settings and the context menu.
+function validateTagAssignments() {
+    const clientSource = readText(path.join(sourceRoot, 'client', 'js', 'main.js'));
+    const requiredMarkers = [
+        'tagAssignments: []',
+        'tagHistory: []',
+        'function pdb_normalizeTags',
+        'function pdb_normalizeTagAssignments',
+        'function pdb_getTagsForFile',
+        'pdb_getTagsForFile(file).some((tag) => tag.toLowerCase().includes(query))',
+        'function pdb_openAssignTagsModal',
+        'function pdb_saveTagAssignment',
+        "document.getElementById('contextAssignTags').addEventListener('click', pdb_openAssignTagsModal)",
+        "document.getElementById('assignTagsRecent').addEventListener('click'"
+    ];
+
+    requiredMarkers.forEach((marker) => {
+        if (!clientSource.includes(marker)) {
+            failures.push(`Missing searchable tag integration: ${marker}`);
+        }
+    });
+}
+
+// Execute the panel tag helpers with a lightweight CEP shell to verify inheritance and normalization.
+function validateTagAssignmentBehavior() {
+    const clientPath = path.join(sourceRoot, 'client', 'js', 'main.js');
+    const panelWindow = {};
+    const sandbox = {
+        window: panelWindow,
+        document: {
+            readyState: 'loading',
+            getElementById: function getElementById() { return null; },
+            addEventListener: function addEventListener() {}
+        },
+        console: {
+            log: function log() {},
+            warn: function warn() {},
+            error: function error() {}
+        },
+        require,
+        setTimeout: function setTimeout() { return 0; },
+        clearTimeout: function clearTimeout() {},
+        localStorage: {
+            getItem: function getItem() { return null; },
+            setItem: function setItem() {}
+        },
+        CSS: { escape: function escape(value) { return value; } },
+        JSON,
+        Map,
+        Set,
+        Date,
+        Math,
+        String,
+        Number,
+        Array,
+        Object,
+        RegExp,
+        Error
+    };
+    panelWindow.window = panelWindow;
+
+    try {
+        vm.createContext(sandbox);
+        vm.runInContext(readText(clientPath), sandbox, { filename: clientPath });
+        const normalizedTags = sandbox.pdb_normalizeTags('Interview; #Outdoor, interview\nMusic');
+        sandbox.settings = {
+            tagAssignments: [
+                { sourceType: 'folder', rootId: 'root-a', sourcePath: 'clips', tags: ['Outdoor', 'Music'] },
+                { sourceType: 'folder', rootId: 'root-a', sourcePath: 'clips/sub', tags: ['Interview'] },
+                { sourceType: 'file', rootId: 'root-a', sourcePath: '/media/clip.mov', tags: ['Featured', 'outdoor'] }
+            ]
+        };
+        const resolvedTags = sandbox.pdb_getTagsForFile({
+            rootId: 'root-a',
+            path: '/media/clip.mov',
+            folderPath: 'clips/sub'
+        });
+
+        if (normalizedTags.join(',') !== 'Interview,Outdoor,Music'
+            || resolvedTags.join(',') !== 'Outdoor,Music,Interview,Featured') {
+            failures.push('Tag normalization or folder inheritance did not return the expected searchable keywords.');
+        }
+    } catch (error) {
+        failures.push(`Tag assignment behavior validation failed: ${error.message}`);
+    }
+}
+
 // Keep database scans safe for very large folders and filesystem link loops.
 function validateScanOverflowProtection() {
     const clientSource = readText(path.join(sourceRoot, 'client', 'js', 'main.js'));
@@ -471,6 +561,8 @@ validatePlaybackVolumeControl();
 validatePercentPathImport();
 validateImportBridgeRecovery();
 validateImportFolderAssignments();
+validateTagAssignments();
+validateTagAssignmentBehavior();
 validateScanOverflowProtection();
 validateWaveformReuse();
 validateTimelineInsertion();

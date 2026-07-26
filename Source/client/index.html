@@ -488,6 +488,32 @@
             </div>
         </div>
 
+        <!-- Assign searchable keywords to files or folders. -->
+        <div class="modal-overlay" id="assignTagsModal">
+            <div class="modal assign-tags-modal">
+                <div class="modal-header">
+                    <h3 data-i18n="modal.assignTags">Assign tags</h3>
+                    <button class="close-btn" id="closeAssignTagsModal" type="button">
+                        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </button>
+                </div>
+                <div class="modal-content">
+                    <p class="assign-folder-description" id="assignTagsDescription"></p>
+                    <p class="assign-folder-current" id="assignTagsCurrent"></p>
+                    <label for="assignTagsInput" data-i18n="modal.assignTagsInput">Tags</label>
+                    <input type="text" id="assignTagsInput" data-i18n-placeholder="modal.assignTagsPlaceholder" placeholder="e.g. interview, outdoors">
+                    <p class="assign-tags-hint" data-i18n="modal.assignTagsHint">Separate tags with commas. Folder tags also apply to all files inside.</p>
+                    <div class="assign-folder-recent" id="assignTagsRecent"></div>
+                </div>
+                <div class="modal-actions">
+                    <button class="modal-btn secondary" id="cancelAssignTags" type="button" data-i18n="buttons.cancel">Cancel</button>
+                    <button class="modal-btn primary" id="confirmAssignTags" type="button" data-i18n="buttons.apply">Apply</button>
+                </div>
+            </div>
+        </div>
+
         <!-- Context Menu -->
         <div class="context-menu" id="contextMenu">
             <button class="context-menu-item" id="contextAddFavorite" data-i18n="context.addFavorite">Add to
@@ -502,6 +528,9 @@
             </button>
             <button class="context-menu-item" id="contextAssignFolder">
                 <span class="context-icon">📌</span> <span data-i18n="context.assignFolder">Assign Premiere folder</span>
+            </button>
+            <button class="context-menu-item" id="contextAssignTags">
+                <span class="context-icon">🏷️</span> <span data-i18n="context.assignTags">Assign tags</span>
             </button>
             <button class="context-menu-item delete" id="contextDelete">
                 <span class="context-icon">🗑️</span> <span data-i18n="context.delete">Delete</span>

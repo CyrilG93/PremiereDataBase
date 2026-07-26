@@ -156,6 +156,7 @@ var translations = {
             cancel: "Cancel",
             create: "Create",
             assign: "Assign",
+            apply: "Apply",
             useAutomatic: "Use automatic folder",
             addToDb: "Add to DB"
         },
@@ -208,6 +209,16 @@ var translations = {
             assignFolderCurrent: "Currently assigned to:",
             assignFolderAutomatic: "Currently using the automatic folder structure.",
             assignFolderMixed: "Currently assigned to multiple folders:",
+            assignTags: "Assign tags",
+            assignTagsInput: "Tags",
+            assignTagsPlaceholder: "e.g. interview, outdoors",
+            assignTagsHint: "Separate tags with commas. Folder tags also apply to all files inside.",
+            assignTagsRecent: "Previously used tags",
+            assignTagsFiles: "Assign tags to the selected file(s).",
+            assignTagsFolder: "Assign tags to this folder and all its contents.",
+            assignTagsCurrent: "Current tags:",
+            assignTagsNone: "No tags assigned yet.",
+            assignTagsMixed: "Multiple tag sets are currently assigned.",
             deleteConfirm: "Are you sure you want to delete this?"
         },
         context: {
@@ -216,6 +227,7 @@ var translations = {
             openFolder: "Open in Finder",
             importFolder: "Import Folder",
             assignFolder: "Assign Premiere folder",
+            assignTags: "Assign tags",
             delete: "Delete"
         },
         status: {
@@ -227,6 +239,7 @@ var translations = {
             assignmentSaved: "Premiere folder assigned",
             assignmentCleared: "Automatic folder restored",
             invalidFolderPath: "Enter a valid Premiere folder path",
+            tagsSaved: "Tags saved",
             timelineAdded: "and added to the timeline",
             timelineNotAdded: "The file was imported but could not be added to the timeline",
             saved: "Settings saved",
@@ -266,6 +279,7 @@ var translations = {
             cancel: "Annuler",
             create: "Créer",
             assign: "Assigner",
+            apply: "Appliquer",
             useAutomatic: "Utiliser le dossier automatique",
             addToDb: "Ajouter à la base"
         },
@@ -318,6 +332,16 @@ var translations = {
             assignFolderCurrent: "Actuellement assigné à :",
             assignFolderAutomatic: "Utilise actuellement la structure de dossiers automatique.",
             assignFolderMixed: "Actuellement assigné à plusieurs dossiers :",
+            assignTags: "Attribuer des tags",
+            assignTagsInput: "Tags",
+            assignTagsPlaceholder: "ex. interview, extérieur",
+            assignTagsHint: "Séparez les tags par des virgules. Les tags d'un dossier s'appliquent aussi à tous ses fichiers.",
+            assignTagsRecent: "Tags utilisés précédemment",
+            assignTagsFiles: "Attribuez des tags au(x) fichier(s) sélectionné(s).",
+            assignTagsFolder: "Attribuez des tags à ce dossier et à tout son contenu.",
+            assignTagsCurrent: "Tags actuels :",
+            assignTagsNone: "Aucun tag attribué pour le moment.",
+            assignTagsMixed: "Plusieurs ensembles de tags sont actuellement attribués.",
             deleteConfirm: "Êtes-vous sûr de vouloir supprimer ceci ?"
         },
         context: {
@@ -326,6 +350,7 @@ var translations = {
             openFolder: "Ouvrir dans le Finder",
             importFolder: "Importer le dossier",
             assignFolder: "Assigner un dossier Premiere",
+            assignTags: "Attribuer des tags",
             delete: "Supprimer"
         },
         status: {
@@ -337,6 +362,7 @@ var translations = {
             assignmentSaved: "Dossier Premiere assigné",
             assignmentCleared: "Dossier automatique rétabli",
             invalidFolderPath: "Saisissez un chemin de dossier Premiere valide",
+            tagsSaved: "Tags enregistrés",
             timelineAdded: "et ajouté à la timeline",
             timelineNotAdded: "Le fichier a été importé mais n'a pas pu être ajouté à la timeline",
             saved: "Paramètres enregistrés",
@@ -1052,6 +1078,8 @@ var defaultSettings = {
     addSingleImportToTimeline: false, // Add one imported file at the playhead
     importFolderAssignments: [], // Optional source-to-Premiere-bin rules
     importFolderHistory: [], // Recently used Premiere bin paths for the assignment modal
+    tagAssignments: [], // Optional source-to-keyword rules for files and folders
+    tagHistory: [], // Recently used tags for the assignment modal
     bannedExtensions: ['.txt', '.pdf', '.zip', '.rar', '.exe', '.doc', '.docx', '.prproj'],
     excludedFolderNames: ['.git', 'node_modules', '__MACOSX', 'Adobe Premiere Pro Auto-Save'],
     debugMode: false, // Keep the debug log panel hidden by default on new installs
@@ -1076,6 +1104,7 @@ var searchDebounceTimer = null;
 var saveSettingsTimer = null;
 var contextMenuFile = '';     // Track the currently opened context menu target
 var pendingImportAssignmentTargets = []; // Source entries currently being assigned in the modal
+var pendingTagAssignmentTargets = []; // Source entries currently being tagged in the modal
 var currentlyPlayingAudio = null; // Path of currently playing audio file
 var expandedFolders = new Set(); // Folders that are expanded in list view
 var wavesurferInstances = new Map(); // Map of audioPath -> Wavesurfer instance
@@ -1546,6 +1575,9 @@ function pdb_normalizeSettings(rawSettings) {
     mergedSettings.importFolderAssignments = pdb_normalizeImportFolderAssignments(mergedSettings.importFolderAssignments);
     // Keep a small, clean history for the custom CEP picker.
     mergedSettings.importFolderHistory = pdb_normalizeImportFolderHistory(mergedSettings.importFolderHistory);
+    // Discard malformed tag rules and preserve the compact reusable tag list.
+    mergedSettings.tagAssignments = pdb_normalizeTagAssignments(mergedSettings.tagAssignments);
+    mergedSettings.tagHistory = pdb_normalizeTagHistory(mergedSettings.tagHistory);
     // Clamp persisted values so every media API receives a valid volume.
     mergedSettings.playbackVolume = Math.max(0, Math.min(100, Number(mergedSettings.playbackVolume) || 0));
     return mergedSettings;
@@ -1603,6 +1635,88 @@ function pdb_normalizeImportFolderHistory(rawHistory) {
         seenPaths.add(binPath);
         return true;
     }).slice(0, 20);
+}
+
+// Normalize a comma, semicolon, or line-separated tag list while keeping its display casing.
+function pdb_normalizeTags(rawTags) {
+    const rawValues = Array.isArray(rawTags) ? rawTags : String(rawTags || '').split(/[,;\n]/);
+    const seenTags = new Set();
+
+    return rawValues.map((tag) => String(tag || '').trim().replace(/^#+/, ''))
+        .filter((tag) => {
+            const tagKey = tag.toLowerCase();
+            if (!tag || tag.length > 80 || seenTags.has(tagKey)) {
+                return false;
+            }
+            seenTags.add(tagKey);
+            return true;
+        }).slice(0, 30);
+}
+
+// Keep only valid, unique source-to-tag assignments from persistent settings.
+function pdb_normalizeTagAssignments(rawAssignments) {
+    const seenAssignments = new Set();
+    if (!Array.isArray(rawAssignments)) {
+        return [];
+    }
+
+    return rawAssignments.map((assignment) => {
+        const sourceType = assignment && assignment.sourceType === 'folder' ? 'folder' : 'file';
+        const rootId = String((assignment && assignment.rootId) || '');
+        const sourcePath = String((assignment && assignment.sourcePath) || '').replace(/\\/g, '/').replace(/\/+$/, '');
+        const tags = pdb_normalizeTags(assignment && assignment.tags);
+        const assignmentKey = [sourceType, rootId, sourcePath].join('::');
+
+        if (!rootId || !sourcePath || !tags.length || seenAssignments.has(assignmentKey)) {
+            return null;
+        }
+
+        seenAssignments.add(assignmentKey);
+        return { sourceType: sourceType, rootId: rootId, sourcePath: sourcePath, tags: tags };
+    }).filter(Boolean);
+}
+
+// Keep recently used tags unique and bounded so the CEP picker stays compact.
+function pdb_normalizeTagHistory(rawHistory) {
+    return pdb_normalizeTags(rawHistory).slice(0, 30);
+}
+
+// Resolve a file's direct tags plus tags inherited from every parent folder rule.
+function pdb_getTagsForFile(file) {
+    const tags = [];
+    const seenTags = new Set();
+
+    (settings.tagAssignments || []).forEach((assignment) => {
+        const isDirectFile = assignment.sourceType === 'file'
+            && assignment.rootId === file.rootId && assignment.sourcePath === file.path;
+        const isParentFolder = assignment.sourceType === 'folder'
+            && assignment.rootId === file.rootId
+            && (file.folderPath === assignment.sourcePath || file.folderPath.indexOf(assignment.sourcePath + '/') === 0);
+
+        if (!isDirectFile && !isParentFolder) {
+            return;
+        }
+
+        (assignment.tags || []).forEach((tag) => {
+            const tagKey = tag.toLowerCase();
+            if (!seenTags.has(tagKey)) {
+                seenTags.add(tagKey);
+                tags.push(tag);
+            }
+        });
+    });
+
+    return tags;
+}
+
+// Resolve only the exact tags configured for a file or folder target in the modal.
+function pdb_getExactTagsForTarget(target) {
+    const assignment = (settings.tagAssignments || []).find((candidate) =>
+        candidate.sourceType === target.sourceType
+        && candidate.rootId === target.rootId
+        && candidate.sourcePath === target.sourcePath
+    );
+    return assignment ? assignment.tags : [];
 }
 
 // Resolve an exact file assignment first, then the deepest matching assigned source folder.
@@ -2821,7 +2935,8 @@ function applyFilters() {
         result = result.filter(file =>
             file.name.toLowerCase().includes(query) ||
             file.folderPath.toLowerCase().includes(query) ||
-            (file.rootName || '').toLowerCase().includes(query)
+            (file.rootName || '').toLowerCase().includes(query) ||
+            pdb_getTagsForFile(file).some((tag) => tag.toLowerCase().includes(query))
         );
     }
 
@@ -5067,6 +5182,115 @@ function pdb_saveImportFolderAssignment(useAutomaticFolder) {
     showStatus(t(useAutomaticFolder ? 'status.assignmentCleared' : 'status.assignmentSaved'), 'success');
 }
 
+// Reuse the same file-or-folder target resolution as the Premiere destination picker.
+function pdb_getContextTagTargets(menu) {
+    return pdb_getContextAssignmentTargets(menu);
+}
+
+// Populate the keyword picker with the tags used most recently in this database.
+function pdb_renderTagHistory() {
+    const historyContainer = document.getElementById('assignTagsRecent');
+    if (!historyContainer) {
+        return;
+    }
+
+    const history = settings.tagHistory || [];
+    if (!history.length) {
+        historyContainer.innerHTML = '';
+        return;
+    }
+
+    historyContainer.innerHTML = `<span class="assign-folder-recent-label">${escapeHtml(t('modal.assignTagsRecent'))}</span>`
+        + history.map((tag) => `<button class="assign-folder-recent-item assign-tag-recent-item" type="button" data-tag="${escapeHtml(tag)}" title="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`).join('');
+}
+
+// Return the tag sets currently assigned directly to all targets selected in the modal.
+function pdb_getCurrentTagAssignmentSets(targets) {
+    const tagSets = new Map();
+
+    targets.forEach((target) => {
+        const tags = pdb_getExactTagsForTarget(target);
+        tagSets.set(tags.map((tag) => tag.toLowerCase()).sort().join('::'), tags);
+    });
+
+    return Array.from(tagSets.values());
+}
+
+// Open the tag picker for one folder or for the current multi-file selection.
+function pdb_openAssignTagsModal() {
+    const menu = document.getElementById('contextMenu');
+    pendingTagAssignmentTargets = pdb_getContextTagTargets(menu);
+    if (!pendingTagAssignmentTargets.length) {
+        return;
+    }
+
+    const isFolderAssignment = pendingTagAssignmentTargets.length === 1 && pendingTagAssignmentTargets[0].sourceType === 'folder';
+    const currentTagSets = pdb_getCurrentTagAssignmentSets(pendingTagAssignmentTargets);
+    const currentTagsEl = document.getElementById('assignTagsCurrent');
+    document.getElementById('assignTagsDescription').textContent = t(isFolderAssignment ? 'modal.assignTagsFolder' : 'modal.assignTagsFiles');
+    document.getElementById('assignTagsInput').value = currentTagSets.length === 1 ? currentTagSets[0].join(', ') : '';
+
+    if (currentTagSets.length === 1 && currentTagSets[0].length) {
+        currentTagsEl.textContent = `${t('modal.assignTagsCurrent')} ${currentTagSets[0].join(', ')}`;
+    } else if (currentTagSets.length > 1) {
+        currentTagsEl.textContent = t('modal.assignTagsMixed');
+    } else {
+        currentTagsEl.textContent = t('modal.assignTagsNone');
+    }
+
+    pdb_renderTagHistory();
+    document.getElementById('assignTagsModal').classList.add('visible');
+    hideContextMenu();
+    setTimeout(() => document.getElementById('assignTagsInput').focus(), 0);
+}
+
+// Close the tag picker without changing persistent tag assignments.
+function pdb_closeAssignTagsModal() {
+    pendingTagAssignmentTargets = [];
+    document.getElementById('assignTagsModal').classList.remove('visible');
+}
+
+// Append a reusable history tag to the editable input without duplicating it.
+function pdb_appendRecentTag(tag) {
+    const input = document.getElementById('assignTagsInput');
+    const tags = pdb_normalizeTags(input.value);
+    const tagKey = String(tag || '').toLowerCase();
+    if (tagKey && !tags.some((existingTag) => existingTag.toLowerCase() === tagKey)) {
+        tags.push(tag);
+    }
+    input.value = tags.join(', ');
+    input.focus();
+}
+
+// Replace direct tag rules for the current targets and retain the applied tags for quick reuse.
+function pdb_saveTagAssignment() {
+    const tags = pdb_normalizeTags(document.getElementById('assignTagsInput').value);
+    const targetKeys = new Set(pendingTagAssignmentTargets.map((target) => [target.sourceType, target.rootId, target.sourcePath].join('::')));
+    const remainingAssignments = (settings.tagAssignments || []).filter((assignment) =>
+        !targetKeys.has([assignment.sourceType, assignment.rootId, assignment.sourcePath].join('::'))
+    );
+
+    if (tags.length) {
+        pendingTagAssignmentTargets.forEach((target) => {
+            remainingAssignments.push({
+                sourceType: target.sourceType,
+                rootId: target.rootId,
+                sourcePath: target.sourcePath,
+                tags: tags
+            });
+        });
+        // Put newly applied tags first to make repeat tagging fast.
+        settings.tagHistory = pdb_normalizeTagHistory(tags.concat(settings.tagHistory || []));
+    }
+
+    settings.tagAssignments = pdb_normalizeTagAssignments(remainingAssignments);
+    pdb_writeSettingsToFile(settings);
+    localStorage.setItem('databaseSettings', JSON.stringify(settings));
+    pdb_closeAssignTagsModal();
+    applyFilters();
+    showStatus(t('status.tagsSaved'), 'success');
+}
+
 function showContextMenu(event, filePath, type) {
     const contextData = typeof filePath === 'object'
         ? filePath
@@ -5081,6 +5305,7 @@ function showContextMenu(event, filePath, type) {
     const removeFavBtn = document.getElementById('contextRemoveFavorite');
     const importFolderBtn = document.getElementById('contextImportFolder');
     const assignFolderBtn = document.getElementById('contextAssignFolder');
+    const assignTagsBtn = document.getElementById('contextAssignTags');
 
     if (contextData.type === 'folder') {
         // Folders cannot be favorited currently
@@ -5088,12 +5313,14 @@ function showContextMenu(event, filePath, type) {
         removeFavBtn.classList.add('hidden');
         importFolderBtn.classList.remove('hidden');
         assignFolderBtn.classList.remove('hidden');
+        assignTagsBtn.classList.remove('hidden');
     } else {
         const isFavorite = favorites.has(contextData.itemPath);
         addFavBtn.classList.toggle('hidden', isFavorite);
         removeFavBtn.classList.toggle('hidden', !isFavorite);
         importFolderBtn.classList.add('hidden');
         assignFolderBtn.classList.remove('hidden');
+        assignTagsBtn.classList.remove('hidden');
     }
 
     // Position menu
@@ -5306,6 +5533,22 @@ function init() {
         }
     });
 
+    // Tag assignment modal controls reuse the same compact picker interaction.
+    document.getElementById('closeAssignTagsModal').addEventListener('click', pdb_closeAssignTagsModal);
+    document.getElementById('cancelAssignTags').addEventListener('click', pdb_closeAssignTagsModal);
+    document.getElementById('confirmAssignTags').addEventListener('click', pdb_saveTagAssignment);
+    document.getElementById('assignTagsInput').addEventListener('keypress', (event) => {
+        if (event.key === 'Enter') {
+            pdb_saveTagAssignment();
+        }
+    });
+    document.getElementById('assignTagsRecent').addEventListener('click', (event) => {
+        const historyButton = event.target.closest('.assign-tag-recent-item');
+        if (historyButton) {
+            pdb_appendRecentTag(historyButton.getAttribute('data-tag') || '');
+        }
+    });
+
     // Debug panel clear button
     document.getElementById('debugClearBtn').addEventListener('click', clearDebugLogs);
 
@@ -5363,6 +5606,7 @@ function init() {
         hideContextMenu();
     });
     document.getElementById('contextAssignFolder').addEventListener('click', pdb_openAssignFolderModal);
+    document.getElementById('contextAssignTags').addEventListener('click', pdb_openAssignTagsModal);
     document.getElementById('contextDelete').addEventListener('click', () => {
         const path = document.getElementById('contextMenu').dataset.absolutePath;
 

@@ -1698,6 +1698,14 @@ main {
     border-color: var(--accent-primary);
 }
 
+/* Explain how keyword tags are stored and inherited without crowding the modal. */
+.assign-tags-hint {
+    margin: var(--spacing-sm) 0 0;
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 1.4;
+}
+
 /* Context Menu */
 .context-menu {
     position: fixed;

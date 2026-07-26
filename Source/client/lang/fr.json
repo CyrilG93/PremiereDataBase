@@ -20,6 +20,7 @@
         "cancel": "Annuler",
         "create": "Créer",
         "assign": "Assigner",
+        "apply": "Appliquer",
         "useAutomatic": "Utiliser le dossier automatique",
         "addToDb": "Ajouter à la base"
     },
@@ -58,6 +59,16 @@
         "assignFolderCurrent": "Actuellement assigné à :",
         "assignFolderAutomatic": "Utilise actuellement la structure de dossiers automatique.",
         "assignFolderMixed": "Actuellement assigné à plusieurs dossiers :",
+        "assignTags": "Attribuer des tags",
+        "assignTagsInput": "Tags",
+        "assignTagsPlaceholder": "ex. interview, extérieur",
+        "assignTagsHint": "Séparez les tags par des virgules. Les tags d'un dossier s'appliquent aussi à tous ses fichiers.",
+        "assignTagsRecent": "Tags utilisés précédemment",
+        "assignTagsFiles": "Attribuez des tags au(x) fichier(s) sélectionné(s).",
+        "assignTagsFolder": "Attribuez des tags à ce dossier et à tout son contenu.",
+        "assignTagsCurrent": "Tags actuels :",
+        "assignTagsNone": "Aucun tag attribué pour le moment.",
+        "assignTagsMixed": "Plusieurs ensembles de tags sont actuellement attribués.",
         "deleteConfirm": "Êtes-vous sûr de vouloir supprimer ceci ?"
     },
     "context": {
@@ -66,6 +77,7 @@
         "openFolder": "Ouvrir dans le Finder",
         "importFolder": "Importer le dossier",
         "assignFolder": "Assigner un dossier Premiere",
+        "assignTags": "Attribuer des tags",
         "delete": "Supprimer"
     },
     "status": {
@@ -77,6 +89,7 @@
         "assignmentSaved": "Dossier Premiere assigné",
         "assignmentCleared": "Dossier automatique rétabli",
         "invalidFolderPath": "Saisissez un chemin de dossier Premiere valide",
+        "tagsSaved": "Tags enregistrés",
         "saved": "Paramètres enregistrés",
         "folderCreated": "Dossier créé",
         "folderDeleted": "Dossier supprimé",

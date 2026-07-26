@@ -2,7 +2,7 @@
 
 A powerful media database browser extension for Adobe Premiere Pro. Organize, search, and import media files from one or more database folders directly into your Premiere Pro projects.
 
-![Version](https://img.shields.io/badge/version-1.8.8-blue)
+![Version](https://img.shields.io/badge/version-1.8.9-blue)
 ![Premiere Pro](https://img.shields.io/badge/Premiere%20Pro-2023%2B-purple)
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)
 
@@ -20,6 +20,7 @@ A powerful media database browser extension for Adobe Premiere Pro. Organize, se
 - **Real-time search** - Results filter as you type
 - **Type filters** - Filter by Video, Audio, or Image (can select multiple)
 - **Favorites** - Mark files with a star and filter to show only favorites
+- **Custom tags** - Add one or more reusable keywords to a file, a selection, or a folder; folder tags also find all media inside
 - Smart file type detection based on extensions
 
 ### 📋 Display Modes
@@ -157,6 +158,7 @@ A powerful media database browser extension for Adobe Premiere Pro. Organize, se
 - **Import Folder**: Right-click a folder in the browser and select **Import Folder** to recursively import all its content
 - **Smart Bins**: Files are imported into bins that match their folder structure
 - **Custom destination**: Right-click a folder, file, or selected group of files and choose **Assign Premiere folder**. Enter a path such as `ELEMENTS/STOCK`, or choose a previously used path. Use **Use automatic folder** to return to the default structure.
+- **Tags**: Right-click a folder, file, or selected group of files and choose **Assign tags**. Enter multiple comma-separated keywords, or select a previously used tag. Tags applied to a folder are inherited by its contents and can be found from the search bar.
 - **Timeline option**: Enable it in Settings to place single-file imports at the playhead automatically
 
 ### Moving Files (Drag & Drop)
@@ -176,7 +178,7 @@ A powerful media database browser extension for Adobe Premiere Pro. Organize, se
 ### Managing Mdeia
 
 - **Favorites**: Click the ⭐ icon to mark files. Right-click for context menu options.
-- **Context Menu**: Right-click files/folders to Open in Explorer, Delete, Import Folder, or assign a Premiere destination.
+- **Context Menu**: Right-click files/folders to Open in Explorer, Delete, Import Folder, assign a Premiere destination, or add searchable tags.
 
 ## ⚙️ Settings
 
