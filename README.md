@@ -238,6 +238,7 @@ Contributions are welcome! Feel free to submit issues or pull requests.
 ## 📝 Changelog
 
 ### v1.9.0 (2026-07-27)
+- **New Feature**: Assign a custom Premiere folder to files, selections, or database folders, with reusable recent destinations.
 - **New Feature**: Add reusable tags to files, selections, and folders to find media by keyword.
 - **Improvement**: Folder tags are inherited by their contents, and individual tags can be removed directly from the tag window.
 
