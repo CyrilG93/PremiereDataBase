@@ -2,7 +2,7 @@
 
 A powerful media database browser extension for Adobe Premiere Pro. Organize, search, and import media files from one or more database folders directly into your Premiere Pro projects.
 
-![Version](https://img.shields.io/badge/version-1.8.10-blue)
+![Version](https://img.shields.io/badge/version-1.9.0-blue)
 ![Premiere Pro](https://img.shields.io/badge/Premiere%20Pro-2023%2B-purple)
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)
 
@@ -237,7 +237,7 @@ Contributions are welcome! Feel free to submit issues or pull requests.
 
 ## 📝 Changelog
 
-### v1.8.10 (2026-07-26)
+### v1.9.0 (2026-07-27)
 - **New Feature**: Add reusable tags to files, selections, and folders to find media by keyword.
 - **Improvement**: Folder tags are inherited by their contents, and individual tags can be removed directly from the tag window.
 

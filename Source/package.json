@@ -1,6 +1,6 @@
 {
   "name": "source",
-  "version": "1.8.10",
+  "version": "1.9.0",
   "description": "Data Base - Premiere Pro Extension",
   "main": "index.js",
   "scripts": {
