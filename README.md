@@ -227,14 +227,6 @@ A powerful media database browser extension for Adobe Premiere Pro. Organize, se
 3. Ensure you have write permissions to the project folder (if consolidate is enabled)
 4. Restart Premiere Pro and reinstall the extension if the debug log reports that the Premiere host bridge is unavailable
 
-## 📜 License
-
-MIT License - Feel free to use and modify as needed.
-
-## 🤝 Contributing
-
-Contributions are welcome! Feel free to submit issues or pull requests.
-
 ## 📝 Changelog
 
 ### v1.9.0 (2026-07-27)
