@@ -30,6 +30,7 @@ const requiredHtmlHooks = [
     'assignLabelModal',
     'assignLabelPalette',
     'contextAssignLabel',
+    'showLabelSwatchesCheckbox',
     'addSingleImportToTimeline',
     'sizeSlider',
     'volumeSlider'
@@ -393,17 +394,36 @@ function validateLabelAssignmentBehavior() {
     try {
         vm.createContext(sandbox);
         vm.runInContext(readText(clientPath), sandbox, { filename: clientPath });
+        const translatedLabelKeys = [
+            'modal.assignLabel',
+            'modal.assignLabelFiles',
+            'modal.assignLabelCurrent',
+            'buttons.useInheritedLabel',
+            'status.labelSaved',
+            'context.assignLabel',
+            'settings.showLabelSwatches'
+        ];
+        ['en', 'fr'].forEach((language) => {
+            sandbox.currentLang = language;
+            translatedLabelKeys.forEach((key) => {
+                if (sandbox.t(key) === key) {
+                    failures.push(`Missing ${language} label translation: ${key}`);
+                }
+            });
+        });
+        const defaultVisibilitySettings = sandbox.pdb_normalizeSettings({});
         const normalized = sandbox.pdb_normalizeLabelAssignments([
             { sourceType: 'folder', rootId: 'root-a', sourcePath: 'clips', labelColor: 5 },
             { sourceType: 'folder', rootId: 'root-a', sourcePath: 'clips/sub', labelColor: 9 },
             { sourceType: 'file', rootId: 'root-a', sourcePath: '/media/clip.mov', labelColor: 6 },
             { sourceType: 'file', rootId: 'root-a', sourcePath: '/media/invalid.mov', labelColor: 99 }
         ]);
-        sandbox.settings = { labelAssignments: normalized };
+        sandbox.settings = { labelAssignments: normalized, showLabelSwatches: false };
         const fileLabel = sandbox.pdb_getAssignedLabelColor({ rootId: 'root-a', path: '/media/clip.mov', folderPath: 'clips/sub' });
         const folderLabel = sandbox.pdb_getAssignedLabelColorForFolder('root-a', 'clips/sub/nested');
 
         if (normalized.length !== 3 || fileLabel !== 6 || folderLabel !== 9
+            || defaultVisibilitySettings.showLabelSwatches !== false
             || !sandbox.pdb_getPremiereLabel(5) || sandbox.pdb_getPremiereLabel(16) !== null) {
             failures.push('Label assignment normalization or inheritance did not preserve Premiere label indexes.');
         }
@@ -421,6 +441,9 @@ function validateLabelAssignmentIntegration() {
         'function pdb_normalizeLabelAssignments',
         'function pdb_getAssignedLabelColor',
         'function pdb_openAssignLabelModal',
+        'showLabelSwatches: false',
+        "getElementById('showLabelSwatchesCheckbox')",
+        'settings.showLabelSwatches === true',
         'labelColor: pdb_getAssignedLabelColor(file)',
         'binLabelColor: pdb_getAssignedLabelColorForFolder(file.rootId, file.folderPath || \'\')',
         "document.getElementById('contextAssignLabel').addEventListener('click', pdb_openAssignLabelModal)"

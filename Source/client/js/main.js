@@ -158,6 +158,7 @@ var translations = {
             assign: "Assign",
             apply: "Apply",
             useAutomatic: "Use automatic folder",
+            useInheritedLabel: "Use inherited label",
             addToDb: "Add to DB"
         },
         settings: {
@@ -189,6 +190,8 @@ var translations = {
             showWaveformsDescription: "Display interactive waveforms for audio files in list view.",
             showVideoWaveforms: "Show video waveforms",
             showVideoWaveformsDescription: "Display interactive audio waveforms and play button for video files in list view.",
+            showLabelSwatches: "Show label color dots",
+            showLabelSwatchesDescription: "Displays label color dots in the Database panel without changing labels applied to Premiere.",
             hoverPreview: "Preview on hover",
             hoverPreviewDescription: "Automatically play video/audio when hovering over the thumbnail."
         },
@@ -219,6 +222,12 @@ var translations = {
             assignTagsCurrent: "Current tags:",
             assignTagsNone: "No tags assigned yet.",
             assignTagsMixed: "Multiple tag sets are currently assigned.",
+            assignLabel: "Assign label color",
+            assignLabelFiles: "Assign a Premiere label color to the selected file(s).",
+            assignLabelFolder: "Assign a Premiere label color to this folder and all its contents.",
+            assignLabelCurrent: "Current label:",
+            assignLabelInherited: "No direct label: a parent folder label may be inherited.",
+            assignLabelMixed: "Multiple label colors are currently assigned.",
             removeTag: "Remove tag",
             deleteConfirm: "Are you sure you want to delete this?"
         },
@@ -229,6 +238,7 @@ var translations = {
             importFolder: "Import Folder",
             assignFolder: "Assign Premiere folder",
             assignTags: "Assign tags",
+            assignLabel: "Assign label color",
             delete: "Delete"
         },
         status: {
@@ -241,6 +251,8 @@ var translations = {
             assignmentCleared: "Automatic folder restored",
             invalidFolderPath: "Enter a valid Premiere folder path",
             tagsSaved: "Tags saved",
+            labelSaved: "Label color saved",
+            labelCleared: "Inherited label restored",
             timelineAdded: "and added to the timeline",
             timelineNotAdded: "The file was imported but could not be added to the timeline",
             saved: "Settings saved",
@@ -282,6 +294,7 @@ var translations = {
             assign: "Assigner",
             apply: "Appliquer",
             useAutomatic: "Utiliser le dossier automatique",
+            useInheritedLabel: "Utiliser le label hérité",
             addToDb: "Ajouter à la base"
         },
         settings: {
@@ -313,6 +326,8 @@ var translations = {
             showWaveformsDescription: "Afficher les formes d'onde interactives pour les fichiers audio en vue liste.",
             showVideoWaveforms: "Afficher les formes d'onde vidéo",
             showVideoWaveformsDescription: "Afficher les formes d'onde audio et le bouton de lecture pour les fichiers vidéo en vue liste.",
+            showLabelSwatches: "Afficher les pastilles de couleur",
+            showLabelSwatchesDescription: "Affiche les pastilles de couleur dans le panneau Database, sans modifier les labels appliqués dans Premiere.",
             hoverPreview: "Aperçu au survol",
             hoverPreviewDescription: "Lance automatiquement la lecture vidéo/audio au survol de la vignette."
         },
@@ -343,6 +358,12 @@ var translations = {
             assignTagsCurrent: "Tags actuels :",
             assignTagsNone: "Aucun tag attribué pour le moment.",
             assignTagsMixed: "Plusieurs ensembles de tags sont actuellement attribués.",
+            assignLabel: "Assigner une couleur de label",
+            assignLabelFiles: "Assignez une couleur de label Premiere au(x) fichier(s) sélectionné(s).",
+            assignLabelFolder: "Assignez une couleur de label Premiere à ce dossier et à tout son contenu.",
+            assignLabelCurrent: "Label actuel :",
+            assignLabelInherited: "Aucun label direct : un label de dossier parent peut être hérité.",
+            assignLabelMixed: "Plusieurs couleurs de label sont actuellement assignées.",
             removeTag: "Retirer le tag",
             deleteConfirm: "Êtes-vous sûr de vouloir supprimer ceci ?"
         },
@@ -353,6 +374,7 @@ var translations = {
             importFolder: "Importer le dossier",
             assignFolder: "Assigner un dossier Premiere",
             assignTags: "Attribuer des tags",
+            assignLabel: "Assigner une couleur de label",
             delete: "Supprimer"
         },
         status: {
@@ -365,6 +387,8 @@ var translations = {
             assignmentCleared: "Dossier automatique rétabli",
             invalidFolderPath: "Saisissez un chemin de dossier Premiere valide",
             tagsSaved: "Tags enregistrés",
+            labelSaved: "Couleur de label enregistrée",
+            labelCleared: "Label hérité rétabli",
             timelineAdded: "et ajouté à la timeline",
             timelineNotAdded: "Le fichier a été importé mais n'a pas pu être ajouté à la timeline",
             saved: "Paramètres enregistrés",
@@ -1083,6 +1107,7 @@ var defaultSettings = {
     tagAssignments: [], // Optional source-to-keyword rules for files and folders
     tagHistory: [], // Recently used tags for the assignment modal
     labelAssignments: [], // Optional source-to-Premiere-label rules for files and folders
+    showLabelSwatches: false, // Keep label dots hidden until the user opts into the visual indicator
     bannedExtensions: ['.txt', '.pdf', '.zip', '.rar', '.exe', '.doc', '.docx', '.prproj'],
     excludedFolderNames: ['.git', 'node_modules', '__MACOSX', 'Adobe Premiere Pro Auto-Save'],
     debugMode: false, // Keep the debug log panel hidden by default on new installs
@@ -2412,6 +2437,12 @@ function loadSettings() {
         showVideoWaveformsCheckbox.checked = settings.showVideoWaveforms !== false;
     }
 
+    // Restore the optional visual indicator without affecting saved Premiere labels.
+    const showLabelSwatchesCheckbox = document.getElementById('showLabelSwatchesCheckbox');
+    if (showLabelSwatchesCheckbox) {
+        showLabelSwatchesCheckbox.checked = settings.showLabelSwatches === true;
+    }
+
     // Hover Preview toggle
     const hoverPreviewCheckbox = document.getElementById('hoverPreviewCheckbox');
     if (hoverPreviewCheckbox) {
@@ -2480,6 +2511,12 @@ function saveSettings() {
     const showVideoWaveformsCheckbox = document.getElementById('showVideoWaveformsCheckbox');
     if (showVideoWaveformsCheckbox) {
         settings.showVideoWaveforms = showVideoWaveformsCheckbox.checked;
+    }
+
+    // Persist the visual-only swatch preference independently from label assignments.
+    const showLabelSwatchesCheckbox = document.getElementById('showLabelSwatchesCheckbox');
+    if (showLabelSwatchesCheckbox) {
+        settings.showLabelSwatches = showLabelSwatchesCheckbox.checked;
     }
 
     // Hover Preview
@@ -3426,7 +3463,10 @@ function renderFolderItem(folder, indent = 0) {
     const folderKey = pdb_buildFolderKey(folder.rootId, folder.relativePath);
     const isExpanded = expandedFolders.has(folderKey);
     const expandIcon = isExpanded ? '▼' : '▶';
-    const label = pdb_getPremiereLabel(pdb_getAssignedLabelColorForFolder(folder.rootId, folder.relativePath));
+    // Only render the visual dot when the optional setting is enabled; import label rules remain active.
+    const label = settings.showLabelSwatches === true
+        ? pdb_getPremiereLabel(pdb_getAssignedLabelColorForFolder(folder.rootId, folder.relativePath))
+        : null;
     // Hide expand icon in Grid view
     const expandIconHtml = currentViewMode === 'list'
         ? `<span class="folder-expand" data-folder="${escapeHtml(folderKey)}">${expandIcon}</span>`
@@ -3455,7 +3495,8 @@ function renderFileItem(file, showFullPath = false, indent = 0) {
     const isFavorite = favorites.has(file.path);
     const isSelected = selectedFiles.has(file.path);
     const iconHtml = getFileIcon(file.type, file.path);
-    const label = pdb_getPremiereLabel(pdb_getAssignedLabelColor(file));
+    // Only render the visual dot when the optional setting is enabled; import label rules remain active.
+    const label = settings.showLabelSwatches === true ? pdb_getPremiereLabel(pdb_getAssignedLabelColor(file)) : null;
 
     // Get folder display
     let folderDisplay = file.folderPath || t('labels.root');
@@ -5686,6 +5727,13 @@ function init() {
         settings.showWaveforms = e.target.checked;
         saveSettings();
         renderFiles(); // Refresh UI
+    });
+
+    // Toggle only the panel swatches; assigned Premiere labels are always preserved and imported.
+    document.getElementById('showLabelSwatchesCheckbox')?.addEventListener('change', (e) => {
+        settings.showLabelSwatches = e.target.checked;
+        saveSettings();
+        renderFiles();
     });
 
     // Search

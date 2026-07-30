@@ -43,7 +43,9 @@
         "debugMode": "Enable Debug Mode",
         "debugModeDescription": "Shows a log panel at the bottom of the extension with debug information.",
         "hoverPreview": "Preview on hover",
-        "hoverPreviewDescription": "Automatically play video/audio from start when hovering."
+        "hoverPreviewDescription": "Automatically play video/audio from start when hovering.",
+        "showLabelSwatches": "Show label color dots",
+        "showLabelSwatchesDescription": "Displays label color dots in the Database panel without changing labels applied to Premiere."
     },
     "empty": {
         "configureDatabase": "Configure your database path in settings",
