@@ -774,6 +774,24 @@ main {
     justify-content: center;
     flex-shrink: 0;
     overflow: hidden;
+    position: relative;
+}
+
+/* Show the assigned Premiere label on every database media or folder item. */
+.pdb-label-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--pdb-label-color);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+    flex: 0 0 auto;
+}
+
+.file-icon .pdb-label-swatch {
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
 }
 
 .file-icon svg {
@@ -1090,6 +1108,47 @@ main {
 
 .file-browser.grid-view .file-item {
     position: relative;
+}
+
+/* Keep label dots visible over the larger grid thumbnails. */
+.file-browser.grid-view .file-icon .pdb-label-swatch {
+    width: 12px;
+    height: 12px;
+    right: 5px;
+    bottom: 5px;
+}
+
+/* Keep the CEP-safe label picker compact and fully opaque. */
+.assign-label-modal {
+    width: min(440px, calc(100vw - 32px));
+}
+
+.assign-label-palette {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--spacing-xs);
+    margin-top: var(--spacing-md);
+}
+
+.assign-label-option {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    min-width: 0;
+    padding: var(--spacing-sm);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    text-align: left;
+}
+
+.assign-label-option:hover,
+.assign-label-option.selected {
+    border-color: var(--pdb-label-color);
+    background: var(--bg-hover);
+    box-shadow: inset 3px 0 0 var(--pdb-label-color);
 }
 
 /* Action Bar */

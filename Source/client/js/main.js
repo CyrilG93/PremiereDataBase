@@ -1082,6 +1082,7 @@ var defaultSettings = {
     importFolderHistory: [], // Recently used Premiere bin paths for the assignment modal
     tagAssignments: [], // Optional source-to-keyword rules for files and folders
     tagHistory: [], // Recently used tags for the assignment modal
+    labelAssignments: [], // Optional source-to-Premiere-label rules for files and folders
     bannedExtensions: ['.txt', '.pdf', '.zip', '.rar', '.exe', '.doc', '.docx', '.prproj'],
     excludedFolderNames: ['.git', 'node_modules', '__MACOSX', 'Adobe Premiere Pro Auto-Save'],
     debugMode: false, // Keep the debug log panel hidden by default on new installs
@@ -1107,6 +1108,7 @@ var saveSettingsTimer = null;
 var contextMenuFile = '';     // Track the currently opened context menu target
 var pendingImportAssignmentTargets = []; // Source entries currently being assigned in the modal
 var pendingTagAssignmentTargets = []; // Source entries currently being tagged in the modal
+var pendingLabelAssignmentTargets = []; // Source entries currently receiving a Premiere label
 var currentlyPlayingAudio = null; // Path of currently playing audio file
 var expandedFolders = new Set(); // Folders that are expanded in list view
 var wavesurferInstances = new Map(); // Map of audioPath -> Wavesurfer instance
@@ -1580,6 +1582,8 @@ function pdb_normalizeSettings(rawSettings) {
     // Discard malformed tag rules and preserve the compact reusable tag list.
     mergedSettings.tagAssignments = pdb_normalizeTagAssignments(mergedSettings.tagAssignments);
     mergedSettings.tagHistory = pdb_normalizeTagHistory(mergedSettings.tagHistory);
+    // Keep only supported Premiere label assignments so saved settings remain portable.
+    mergedSettings.labelAssignments = pdb_normalizeLabelAssignments(mergedSettings.labelAssignments);
     // Clamp persisted values so every media API receives a valid volume.
     mergedSettings.playbackVolume = Math.max(0, Math.min(100, Number(mergedSettings.playbackVolume) || 0));
     return mergedSettings;
@@ -1681,6 +1685,101 @@ function pdb_normalizeTagAssignments(rawAssignments) {
 // Keep recently used tags unique and bounded so the CEP picker stays compact.
 function pdb_normalizeTagHistory(rawHistory) {
     return pdb_normalizeTags(rawHistory).slice(0, 30);
+}
+
+// Mirror Premiere's fixed label indexes with their default visible colors.
+var PDB_PREMIERE_LABELS = [
+    { id: 0, name: 'Violet', color: '#a78bfa' },
+    { id: 1, name: 'Iris', color: '#6b9bd2' },
+    { id: 2, name: 'Caribbean', color: '#37d5ae' },
+    { id: 3, name: 'Lavender', color: '#d57ce4' },
+    { id: 4, name: 'Cerulean', color: '#32b8d7' },
+    { id: 5, name: 'Forest', color: '#51b85a' },
+    { id: 6, name: 'Rose', color: '#ed6397' },
+    { id: 7, name: 'Mango', color: '#f6ad3d' },
+    { id: 8, name: 'Purple', color: '#ad00a8' },
+    { id: 9, name: 'Blue', color: '#4245ff' },
+    { id: 10, name: 'Teal', color: '#008e97' },
+    { id: 11, name: 'Magenta', color: '#db32d5' },
+    { id: 12, name: 'Tan', color: '#c9bd89' },
+    { id: 13, name: 'Green', color: '#247d2b' },
+    { id: 14, name: 'Brown', color: '#995018' },
+    { id: 15, name: 'Yellow', color: '#e6e65c' }
+];
+
+// Return a supported Premiere label index, or null when no explicit label is set.
+function pdb_normalizeLabelColor(rawLabelColor) {
+    const labelColor = Number(rawLabelColor);
+    return Number.isInteger(labelColor) && labelColor >= 0 && labelColor < PDB_PREMIERE_LABELS.length
+        ? labelColor
+        : null;
+}
+
+// Keep one valid label rule per file or folder source target.
+function pdb_normalizeLabelAssignments(rawAssignments) {
+    const seenAssignments = new Set();
+    if (!Array.isArray(rawAssignments)) {
+        return [];
+    }
+
+    return rawAssignments.map((assignment) => {
+        const sourceType = assignment && assignment.sourceType === 'folder' ? 'folder' : 'file';
+        const rootId = String((assignment && assignment.rootId) || '');
+        const sourcePath = String((assignment && assignment.sourcePath) || '').replace(/\\/g, '/').replace(/\/+$/, '');
+        const labelColor = pdb_normalizeLabelColor(assignment && assignment.labelColor);
+        const assignmentKey = [sourceType, rootId, sourcePath].join('::');
+
+        if (!rootId || !sourcePath || labelColor === null || seenAssignments.has(assignmentKey)) {
+            return null;
+        }
+
+        seenAssignments.add(assignmentKey);
+        return { sourceType: sourceType, rootId: rootId, sourcePath: sourcePath, labelColor: labelColor };
+    }).filter(Boolean);
+}
+
+// Return the label details needed for a swatch, including the canonical Premiere name.
+function pdb_getPremiereLabel(labelColor) {
+    const normalizedLabelColor = pdb_normalizeLabelColor(labelColor);
+    return normalizedLabelColor === null ? null : PDB_PREMIERE_LABELS[normalizedLabelColor];
+}
+
+// Resolve a file's direct label first, then the deepest labeled parent folder.
+function pdb_getAssignedLabelColor(file) {
+    const assignments = settings.labelAssignments || [];
+    const directAssignment = assignments.find((assignment) =>
+        assignment.sourceType === 'file' && assignment.rootId === file.rootId && assignment.sourcePath === file.path
+    );
+    if (directAssignment) {
+        return directAssignment.labelColor;
+    }
+
+    const folderAssignments = assignments.filter((assignment) =>
+        assignment.sourceType === 'folder' && assignment.rootId === file.rootId
+        && (file.folderPath === assignment.sourcePath || file.folderPath.indexOf(assignment.sourcePath + '/') === 0)
+    ).sort((left, right) => right.sourcePath.length - left.sourcePath.length);
+
+    return folderAssignments.length ? folderAssignments[0].labelColor : null;
+}
+
+// Resolve the inherited label for a database folder and its nested folders.
+function pdb_getAssignedLabelColorForFolder(rootId, folderPath) {
+    const folderAssignments = (settings.labelAssignments || []).filter((assignment) =>
+        assignment.sourceType === 'folder' && assignment.rootId === rootId
+        && (folderPath === assignment.sourcePath || folderPath.indexOf(assignment.sourcePath + '/') === 0)
+    ).sort((left, right) => right.sourcePath.length - left.sourcePath.length);
+
+    return folderAssignments.length ? folderAssignments[0].labelColor : null;
+}
+
+// Return only the label explicitly stored on the selected target for modal state.
+function pdb_getExactLabelColorForTarget(target) {
+    const assignment = (settings.labelAssignments || []).find((candidate) =>
+        candidate.sourceType === target.sourceType
+        && candidate.rootId === target.rootId
+        && candidate.sourcePath === target.sourcePath
+    );
+    return assignment ? assignment.labelColor : null;
 }
 
 // Resolve a file's direct tags plus tags inherited from every parent folder rule.
@@ -3327,6 +3426,7 @@ function renderFolderItem(folder, indent = 0) {
     const folderKey = pdb_buildFolderKey(folder.rootId, folder.relativePath);
     const isExpanded = expandedFolders.has(folderKey);
     const expandIcon = isExpanded ? '▼' : '▶';
+    const label = pdb_getPremiereLabel(pdb_getAssignedLabelColorForFolder(folder.rootId, folder.relativePath));
     // Hide expand icon in Grid view
     const expandIconHtml = currentViewMode === 'list'
         ? `<span class="folder-expand" data-folder="${escapeHtml(folderKey)}">${expandIcon}</span>`
@@ -3342,6 +3442,7 @@ function renderFolderItem(folder, indent = 0) {
                     <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"
                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="rgba(0,120,212,0.2)" />
                 </svg>
+                ${label ? `<span class="pdb-label-swatch" style="--pdb-label-color: ${label.color}" title="${escapeHtml(label.name)}"></span>` : ''}
             </div>
             <div class="file-info">
                 <div class="file-name">${escapeHtml(folder.name)}</div>
@@ -3354,6 +3455,7 @@ function renderFileItem(file, showFullPath = false, indent = 0) {
     const isFavorite = favorites.has(file.path);
     const isSelected = selectedFiles.has(file.path);
     const iconHtml = getFileIcon(file.type, file.path);
+    const label = pdb_getPremiereLabel(pdb_getAssignedLabelColor(file));
 
     // Get folder display
     let folderDisplay = file.folderPath || t('labels.root');
@@ -3410,6 +3512,7 @@ function renderFileItem(file, showFullPath = false, indent = 0) {
             <input type="checkbox" class="file-checkbox" ${isSelected ? 'checked' : ''}>
             <div class="file-icon ${file.type}">
                 ${iconHtml}
+                ${label ? `<span class="pdb-label-swatch" style="--pdb-label-color: ${label.color}" title="${escapeHtml(label.name)}"></span>` : ''}
             </div>
             <div class="file-info">
                 <div class="file-name" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</div>
@@ -4916,6 +5019,9 @@ async function performImport(files) {
                 path: file.path,
                 binPath: binParts.join('/'),
                 mediaType: file.type || 'other',
+                // Pass labels separately so a file label never accidentally recolors its whole bin.
+                labelColor: pdb_getAssignedLabelColor(file),
+                binLabelColor: pdb_getAssignedLabelColorForFolder(file.rootId, file.folderPath || ''),
                 addToTimeline: settings.addSingleImportToTimeline === true && files.length === 1
             };
         });
@@ -5315,6 +5421,101 @@ function pdb_saveTagAssignment() {
     showStatus(t('status.tagsSaved'), 'success');
 }
 
+// Return one direct label per target so the picker can show a shared or mixed state.
+function pdb_getCurrentLabelAssignments(targets) {
+    const labelColors = new Set();
+    targets.forEach((target) => {
+        const labelColor = pdb_getExactLabelColorForTarget(target);
+        if (labelColor !== null) {
+            labelColors.add(labelColor);
+        }
+    });
+    return Array.from(labelColors);
+}
+
+// Render the fixed Premiere label palette as an opaque custom CEP control.
+function pdb_renderLabelPalette(selectedLabelColor) {
+    const palette = document.getElementById('assignLabelPalette');
+    if (!palette) {
+        return;
+    }
+
+    palette.innerHTML = PDB_PREMIERE_LABELS.map((label) => `
+        <button class="assign-label-option ${label.id === selectedLabelColor ? 'selected' : ''}" type="button" data-label-color="${label.id}" style="--pdb-label-color: ${label.color}" title="${escapeHtml(label.name)}" aria-label="${escapeHtml(label.name)}">
+            <span class="pdb-label-swatch"></span><span>${escapeHtml(label.name)}</span>
+        </button>
+    `).join('');
+}
+
+// Open the label palette for one folder or for the current multi-file selection.
+function pdb_openAssignLabelModal() {
+    const menu = document.getElementById('contextMenu');
+    pendingLabelAssignmentTargets = pdb_getContextAssignmentTargets(menu);
+    if (!pendingLabelAssignmentTargets.length) {
+        return;
+    }
+
+    const isFolderAssignment = pendingLabelAssignmentTargets.length === 1 && pendingLabelAssignmentTargets[0].sourceType === 'folder';
+    const currentLabels = pdb_getCurrentLabelAssignments(pendingLabelAssignmentTargets);
+    const currentLabel = currentLabels.length === 1 ? pdb_getPremiereLabel(currentLabels[0]) : null;
+    document.getElementById('assignLabelDescription').textContent = t(isFolderAssignment ? 'modal.assignLabelFolder' : 'modal.assignLabelFiles');
+    document.getElementById('assignLabelCurrent').textContent = currentLabels.length > 1
+        ? t('modal.assignLabelMixed')
+        : currentLabel
+            ? `${t('modal.assignLabelCurrent')} ${currentLabel.name}`
+            : t('modal.assignLabelInherited');
+    pdb_renderLabelPalette(currentLabel ? currentLabel.id : null);
+    document.getElementById('assignLabelModal').classList.add('visible');
+    hideContextMenu();
+}
+
+// Close the label picker without changing persistent rules.
+function pdb_closeAssignLabelModal() {
+    pendingLabelAssignmentTargets = [];
+    document.getElementById('assignLabelModal').classList.remove('visible');
+}
+
+// Save one direct label rule per target, or remove rules to restore folder inheritance.
+function pdb_saveLabelAssignment(labelColor) {
+    const normalizedLabelColor = pdb_normalizeLabelColor(labelColor);
+    if (normalizedLabelColor === null) {
+        return;
+    }
+
+    const targetKeys = new Set(pendingLabelAssignmentTargets.map((target) => [target.sourceType, target.rootId, target.sourcePath].join('::')));
+    const remainingAssignments = (settings.labelAssignments || []).filter((assignment) =>
+        !targetKeys.has([assignment.sourceType, assignment.rootId, assignment.sourcePath].join('::'))
+    );
+    pendingLabelAssignmentTargets.forEach((target) => {
+        remainingAssignments.push({
+            sourceType: target.sourceType,
+            rootId: target.rootId,
+            sourcePath: target.sourcePath,
+            labelColor: normalizedLabelColor
+        });
+    });
+
+    settings.labelAssignments = pdb_normalizeLabelAssignments(remainingAssignments);
+    pdb_writeSettingsToFile(settings);
+    localStorage.setItem('databaseSettings', JSON.stringify(settings));
+    pdb_closeAssignLabelModal();
+    applyFilters();
+    showStatus(t('status.labelSaved'), 'success');
+}
+
+// Remove direct label rules so files and folders inherit a parent folder label again.
+function pdb_clearLabelAssignment() {
+    const targetKeys = new Set(pendingLabelAssignmentTargets.map((target) => [target.sourceType, target.rootId, target.sourcePath].join('::')));
+    settings.labelAssignments = pdb_normalizeLabelAssignments((settings.labelAssignments || []).filter((assignment) =>
+        !targetKeys.has([assignment.sourceType, assignment.rootId, assignment.sourcePath].join('::'))
+    ));
+    pdb_writeSettingsToFile(settings);
+    localStorage.setItem('databaseSettings', JSON.stringify(settings));
+    pdb_closeAssignLabelModal();
+    applyFilters();
+    showStatus(t('status.labelCleared'), 'success');
+}
+
 function showContextMenu(event, filePath, type) {
     const contextData = typeof filePath === 'object'
         ? filePath
@@ -5330,6 +5531,7 @@ function showContextMenu(event, filePath, type) {
     const importFolderBtn = document.getElementById('contextImportFolder');
     const assignFolderBtn = document.getElementById('contextAssignFolder');
     const assignTagsBtn = document.getElementById('contextAssignTags');
+    const assignLabelBtn = document.getElementById('contextAssignLabel');
 
     if (contextData.type === 'folder') {
         // Folders cannot be favorited currently
@@ -5338,6 +5540,7 @@ function showContextMenu(event, filePath, type) {
         importFolderBtn.classList.remove('hidden');
         assignFolderBtn.classList.remove('hidden');
         assignTagsBtn.classList.remove('hidden');
+        assignLabelBtn.classList.remove('hidden');
     } else {
         const isFavorite = favorites.has(contextData.itemPath);
         addFavBtn.classList.toggle('hidden', isFavorite);
@@ -5345,6 +5548,7 @@ function showContextMenu(event, filePath, type) {
         importFolderBtn.classList.add('hidden');
         assignFolderBtn.classList.remove('hidden');
         assignTagsBtn.classList.remove('hidden');
+        assignLabelBtn.classList.remove('hidden');
     }
 
     // Position menu
@@ -5583,6 +5787,17 @@ function init() {
         }
     });
 
+    // Label controls apply saved Premiere label indexes from the custom palette.
+    document.getElementById('closeAssignLabelModal').addEventListener('click', pdb_closeAssignLabelModal);
+    document.getElementById('cancelAssignLabel').addEventListener('click', pdb_closeAssignLabelModal);
+    document.getElementById('clearAssignLabel').addEventListener('click', pdb_clearLabelAssignment);
+    document.getElementById('assignLabelPalette').addEventListener('click', (event) => {
+        const labelButton = event.target.closest('.assign-label-option');
+        if (labelButton) {
+            pdb_saveLabelAssignment(labelButton.getAttribute('data-label-color'));
+        }
+    });
+
     // Debug panel clear button
     document.getElementById('debugClearBtn').addEventListener('click', clearDebugLogs);
 
@@ -5641,6 +5856,7 @@ function init() {
     });
     document.getElementById('contextAssignFolder').addEventListener('click', pdb_openAssignFolderModal);
     document.getElementById('contextAssignTags').addEventListener('click', pdb_openAssignTagsModal);
+    document.getElementById('contextAssignLabel').addEventListener('click', pdb_openAssignLabelModal);
     document.getElementById('contextDelete').addEventListener('click', () => {
         const path = document.getElementById('contextMenu').dataset.absolutePath;
 

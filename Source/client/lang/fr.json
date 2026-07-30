@@ -21,6 +21,7 @@
         "create": "Créer",
         "assign": "Assigner",
         "apply": "Appliquer",
+        "useInheritedLabel": "Utiliser le label hérité",
         "useAutomatic": "Utiliser le dossier automatique",
         "addToDb": "Ajouter à la base"
     },
@@ -69,6 +70,12 @@
         "assignTagsCurrent": "Tags actuels :",
         "assignTagsNone": "Aucun tag attribué pour le moment.",
         "assignTagsMixed": "Plusieurs ensembles de tags sont actuellement attribués.",
+        "assignLabel": "Assigner une couleur de label",
+        "assignLabelFiles": "Assignez une couleur de label Premiere au(x) fichier(s) sélectionné(s).",
+        "assignLabelFolder": "Assignez une couleur de label Premiere à ce dossier et à tout son contenu.",
+        "assignLabelCurrent": "Label actuel :",
+        "assignLabelInherited": "Aucun label direct : un label de dossier parent peut être hérité.",
+        "assignLabelMixed": "Plusieurs couleurs de label sont actuellement assignées.",
         "removeTag": "Retirer le tag",
         "deleteConfirm": "Êtes-vous sûr de vouloir supprimer ceci ?"
     },
@@ -79,6 +86,7 @@
         "importFolder": "Importer le dossier",
         "assignFolder": "Assigner un dossier Premiere",
         "assignTags": "Attribuer des tags",
+        "assignLabel": "Assigner une couleur de label",
         "delete": "Supprimer"
     },
     "status": {
@@ -91,6 +99,8 @@
         "assignmentCleared": "Dossier automatique rétabli",
         "invalidFolderPath": "Saisissez un chemin de dossier Premiere valide",
         "tagsSaved": "Tags enregistrés",
+        "labelSaved": "Couleur de label enregistrée",
+        "labelCleared": "Label hérité rétabli",
         "saved": "Paramètres enregistrés",
         "folderCreated": "Dossier créé",
         "folderDeleted": "Dossier supprimé",

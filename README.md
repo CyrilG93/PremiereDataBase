@@ -2,7 +2,7 @@
 
 A powerful media database browser extension for Adobe Premiere Pro. Organize, search, and import media files from one or more database folders directly into your Premiere Pro projects.
 
-![Version](https://img.shields.io/badge/version-1.9.0-blue)
+![Version](https://img.shields.io/badge/version-1.9.1-blue)
 ![Premiere Pro](https://img.shields.io/badge/Premiere%20Pro-2023%2B-purple)
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)
 
@@ -21,6 +21,7 @@ A powerful media database browser extension for Adobe Premiere Pro. Organize, se
 - **Type filters** - Filter by Video, Audio, or Image (can select multiple)
 - **Favorites** - Mark files with a star and filter to show only favorites
 - **Custom tags** - Add one or more reusable keywords to a file, a selection, or a folder; folder tags also find all media inside
+- **Premiere label colors** - Right-click a file or folder to assign a label color; folder labels are inherited by their contents and shown as a color dot in the panel
 - Smart file type detection based on extensions
 
 ### 📋 Display Modes
@@ -36,6 +37,7 @@ A powerful media database browser extension for Adobe Premiere Pro. Organize, se
   - Example: `DATABASE/ELEMENTS/TEST/clip.mp4` → Creates `ELEMENTS/TEST` bin in Premiere
 - **Custom Premiere folders**: right-click a file selection or database folder to assign a destination such as `ELEMENTS/STOCK`; previously used destinations can be selected again
 - Folder assignments apply to their contents and nested folders, while file assignments take priority for individual files
+- **Premiere label colors**: selected labels are applied automatically to imported media and their destination bins; file labels take priority over folder labels
 - **Import to root folder only** still imports directly into the first visible folder level, even when multiple databases are configured
 - Optional automatic timeline placement for a single imported file at the playhead
 - Compatibility fallback for single-file imports rejected by the Premiere host bridge

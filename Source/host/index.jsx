@@ -87,7 +87,7 @@ function DataBase_selectFolder() {
 
 // Create or get bin by path
 // Creates nested bins as needed
-function getOrCreateBin(binPath) {
+function getOrCreateBin(binPath, labelColor) {
     if (!binPath || binPath === '') {
         return app.project.rootItem;
     }
@@ -125,7 +125,33 @@ function getOrCreateBin(binPath) {
         }
     }
 
+    // Apply the inherited source-folder label only to an actual bin, never to the project root.
+    if (currentBin !== app.project.rootItem) {
+        DataBase_applyProjectItemLabel(currentBin, labelColor, 'bin ' + currentBin.name);
+    }
+
     return currentBin;
+}
+
+// Apply one of Premiere's fixed color-label indexes without allowing label errors to block an import.
+function DataBase_applyProjectItemLabel(projectItem, labelColor, itemDescription) {
+    var numericLabelColor = Number(labelColor);
+    if (!projectItem || isNaN(numericLabelColor) || numericLabelColor < 0 || numericLabelColor > 15) {
+        return false;
+    }
+
+    try {
+        var result = projectItem.setColorLabel(Math.floor(numericLabelColor));
+        if (result === 0) {
+            logPlatform('Applied label ' + numericLabelColor + ' to ' + itemDescription);
+            return true;
+        }
+        logPlatform('Premiere rejected label ' + numericLabelColor + ' for ' + itemDescription);
+    } catch (e) {
+        logPlatform('Unable to apply label to ' + itemDescription + ': ' + e.toString());
+    }
+
+    return false;
 }
 
 // Normalize media paths before comparing values returned by different Premiere APIs.
@@ -444,7 +470,7 @@ function DataBase_importFilesToProject(filesJson) {
 
                 // Get or create target bin
                 DataBase_setLastHostStage('import:file-' + i + ':resolve-bin');
-                var targetBin = getOrCreateBin(file.binPath);
+                var targetBin = getOrCreateBin(file.binPath, file.binLabelColor);
 
                 // Import file
                 var importedItems = null;
@@ -468,6 +494,10 @@ function DataBase_importFilesToProject(filesJson) {
                     });
                     logPlatform('Import failed: ' + file.name + ' - ' + importError.toString());
                 } else {
+                    // Apply the file label after import; failure remains non-blocking for the media import.
+                    var labeledProjectItem = findProjectItemByMediaPath(premiereImportPath, file.name);
+                    var labelApplied = DataBase_applyProjectItemLabel(labeledProjectItem, file.labelColor, 'media ' + file.name);
+
                     // Timeline placement runs separately so it cannot invalidate a successful project import.
                     results.push({
                         name: file.name,
@@ -476,6 +506,7 @@ function DataBase_importFilesToProject(filesJson) {
                         mediaPath: premiereImportPath,
                         mediaName: file.name,
                         mediaType: file.mediaType || 'video',
+                        labelApplied: labelApplied,
                         timelineRequested: file.addToTimeline === true
                     });
                     logPlatform('Imported: ' + file.name + ' -> ' + (file.binPath || 'Root'));

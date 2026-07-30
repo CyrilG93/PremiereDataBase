@@ -55,7 +55,7 @@
                 </svg>
                 <div class="header-title-group">
                     <h1>Data Base</h1>
-                    <span id="headerVersionInfo" class="version-badge header-version-badge" role="button" tabindex="0" title="Open Data Base page" aria-label="Open Data Base page">v1.0.0</span>
+                    <span id="headerVersionInfo" class="version-badge header-version-badge" role="button" tabindex="0" title="Open Data Base page" aria-label="Open Data Base page">v1.9.1</span>
                 </div>
             </div>
 
@@ -297,7 +297,7 @@
             <div class="settings-header">
                 <div class="settings-title-group">
                     <h2 data-i18n="settings.title">Settings</h2>
-                    <span id="versionInfo" class="version-badge" role="button" tabindex="0" title="Open Data Base page" aria-label="Open Data Base page">v1.0.0</span>
+                    <span id="versionInfo" class="version-badge" role="button" tabindex="0" title="Open Data Base page" aria-label="Open Data Base page">v1.9.1</span>
                 </div>
                 <button class="close-btn" id="closeSettingsBtn">
                     <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -514,6 +514,29 @@
             </div>
         </div>
 
+        <!-- Assign one of Premiere's fixed project-label indexes to files or folders. -->
+        <div class="modal-overlay" id="assignLabelModal">
+            <div class="modal assign-label-modal">
+                <div class="modal-header">
+                    <h3 data-i18n="modal.assignLabel">Assign label color</h3>
+                    <button class="close-btn" id="closeAssignLabelModal" type="button">
+                        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </button>
+                </div>
+                <div class="modal-content">
+                    <p class="assign-folder-description" id="assignLabelDescription"></p>
+                    <p class="assign-folder-current" id="assignLabelCurrent"></p>
+                    <div class="assign-label-palette" id="assignLabelPalette"></div>
+                </div>
+                <div class="modal-actions">
+                    <button class="modal-btn secondary" id="clearAssignLabel" type="button" data-i18n="buttons.useInheritedLabel">Use inherited label</button>
+                    <button class="modal-btn secondary" id="cancelAssignLabel" type="button" data-i18n="buttons.cancel">Cancel</button>
+                </div>
+            </div>
+        </div>
+
         <!-- Context Menu -->
         <div class="context-menu" id="contextMenu">
             <button class="context-menu-item" id="contextAddFavorite" data-i18n="context.addFavorite">Add to
@@ -531,6 +554,9 @@
             </button>
             <button class="context-menu-item" id="contextAssignTags">
                 <span class="context-icon">🏷️</span> <span data-i18n="context.assignTags">Assign tags</span>
+            </button>
+            <button class="context-menu-item" id="contextAssignLabel">
+                <span class="context-icon">●</span> <span data-i18n="context.assignLabel">Assign label color</span>
             </button>
             <button class="context-menu-item delete" id="contextDelete">
                 <span class="context-icon">🗑️</span> <span data-i18n="context.delete">Delete</span>

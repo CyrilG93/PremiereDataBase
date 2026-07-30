@@ -27,6 +27,9 @@ const requiredHtmlHooks = [
     'assignTagsModal',
     'assignTagsInput',
     'contextAssignTags',
+    'assignLabelModal',
+    'assignLabelPalette',
+    'contextAssignLabel',
     'addSingleImportToTimeline',
     'sizeSlider',
     'volumeSlider'
@@ -366,6 +369,76 @@ function validateTagAssignmentBehavior() {
     }
 }
 
+// Verify label rules preserve Premiere indexes and the file-over-folder inheritance order.
+function validateLabelAssignmentBehavior() {
+    const clientPath = path.join(sourceRoot, 'client', 'js', 'main.js');
+    const panelWindow = {};
+    const sandbox = {
+        window: panelWindow,
+        document: {
+            readyState: 'loading',
+            getElementById: function getElementById() { return null; },
+            addEventListener: function addEventListener() {}
+        },
+        console: { log: function log() {}, warn: function warn() {}, error: function error() {} },
+        require,
+        setTimeout: function setTimeout() { return 0; },
+        clearTimeout: function clearTimeout() {},
+        localStorage: { getItem: function getItem() { return null; }, setItem: function setItem() {} },
+        CSS: { escape: function escape(value) { return value; } },
+        JSON, Map, Set, Date, Math, String, Number, Array, Object, RegExp, Error
+    };
+    panelWindow.window = panelWindow;
+
+    try {
+        vm.createContext(sandbox);
+        vm.runInContext(readText(clientPath), sandbox, { filename: clientPath });
+        const normalized = sandbox.pdb_normalizeLabelAssignments([
+            { sourceType: 'folder', rootId: 'root-a', sourcePath: 'clips', labelColor: 5 },
+            { sourceType: 'folder', rootId: 'root-a', sourcePath: 'clips/sub', labelColor: 9 },
+            { sourceType: 'file', rootId: 'root-a', sourcePath: '/media/clip.mov', labelColor: 6 },
+            { sourceType: 'file', rootId: 'root-a', sourcePath: '/media/invalid.mov', labelColor: 99 }
+        ]);
+        sandbox.settings = { labelAssignments: normalized };
+        const fileLabel = sandbox.pdb_getAssignedLabelColor({ rootId: 'root-a', path: '/media/clip.mov', folderPath: 'clips/sub' });
+        const folderLabel = sandbox.pdb_getAssignedLabelColorForFolder('root-a', 'clips/sub/nested');
+
+        if (normalized.length !== 3 || fileLabel !== 6 || folderLabel !== 9
+            || !sandbox.pdb_getPremiereLabel(5) || sandbox.pdb_getPremiereLabel(16) !== null) {
+            failures.push('Label assignment normalization or inheritance did not preserve Premiere label indexes.');
+        }
+    } catch (error) {
+        failures.push(`Label assignment behavior validation failed: ${error.message}`);
+    }
+}
+
+// Keep label assignment controls connected to the import payload and Premiere host bridge.
+function validateLabelAssignmentIntegration() {
+    const clientSource = readText(path.join(sourceRoot, 'client', 'js', 'main.js'));
+    const hostSource = readText(path.join(sourceRoot, 'host', 'index.jsx'));
+    const requiredClientMarkers = [
+        'labelAssignments: []',
+        'function pdb_normalizeLabelAssignments',
+        'function pdb_getAssignedLabelColor',
+        'function pdb_openAssignLabelModal',
+        'labelColor: pdb_getAssignedLabelColor(file)',
+        'binLabelColor: pdb_getAssignedLabelColorForFolder(file.rootId, file.folderPath || \'\')',
+        "document.getElementById('contextAssignLabel').addEventListener('click', pdb_openAssignLabelModal)"
+    ];
+
+    requiredClientMarkers.forEach((marker) => {
+        if (!clientSource.includes(marker)) {
+            failures.push(`Missing label assignment integration: ${marker}`);
+        }
+    });
+
+    if (!hostSource.includes('function DataBase_applyProjectItemLabel')
+        || !hostSource.includes('projectItem.setColorLabel(Math.floor(numericLabelColor))')
+        || !hostSource.includes('getOrCreateBin(file.binPath, file.binLabelColor)')) {
+        failures.push('Premiere host label application is not connected to imported media and bins.');
+    }
+}
+
 // Keep database scans safe for very large folders and filesystem link loops.
 function validateScanOverflowProtection() {
     const clientSource = readText(path.join(sourceRoot, 'client', 'js', 'main.js'));
@@ -566,6 +639,8 @@ validateImportBridgeRecovery();
 validateImportFolderAssignments();
 validateTagAssignments();
 validateTagAssignmentBehavior();
+validateLabelAssignmentBehavior();
+validateLabelAssignmentIntegration();
 validateScanOverflowProtection();
 validateWaveformReuse();
 validateTimelineInsertion();
