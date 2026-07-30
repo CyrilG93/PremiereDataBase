@@ -231,6 +231,11 @@ A powerful media database browser extension for Adobe Premiere Pro. Organize, se
 
 ## 📝 Changelog
 
+### v1.9.2 (2026-07-30) — Pre-release
+- **New Feature**: Assign Premiere label colors to files and folders from the right-click menu; folder labels are inherited by their contents and applied during import.
+- **New Setting**: Choose whether label color dots are shown in the Database panel, without affecting label assignments.
+- **Fix**: Label color dialog text is now fully translated in English and French.
+
 ### v1.9.0 (2026-07-27)
 - **New Feature**: Assign a custom Premiere folder to files, selections, or database folders, with reusable recent destinations.
 - **New Feature**: Add reusable tags to files, selections, and folders to find media by keyword.
