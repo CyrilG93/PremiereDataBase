@@ -441,6 +441,8 @@ function validateLabelAssignmentIntegration() {
         'function pdb_normalizeLabelAssignments',
         'function pdb_getAssignedLabelColor',
         'function pdb_openAssignLabelModal',
+        'function pdb_refreshPremiereLabelDefinitions',
+        'function pdb_applyPremiereLabelDefinitions',
         'showLabelSwatches: false',
         "getElementById('showLabelSwatchesCheckbox')",
         'settings.showLabelSwatches === true',
@@ -457,8 +459,51 @@ function validateLabelAssignmentIntegration() {
 
     if (!hostSource.includes('function DataBase_applyProjectItemLabel')
         || !hostSource.includes('projectItem.setColorLabel(Math.floor(numericLabelColor))')
-        || !hostSource.includes('getOrCreateBin(file.binPath, file.binLabelColor)')) {
+        || !hostSource.includes('getOrCreateBin(file.binPath, file.binLabelColor)')
+        || !hostSource.includes('function DataBase_getPremiereLabelDefinitions')
+        || !hostSource.includes("BE.Prefs.LabelNames.' + labelIndex")
+        || !hostSource.includes("BE.Prefs.LabelColors.' + labelIndex")) {
         failures.push('Premiere host label application is not connected to imported media and bins.');
+    }
+}
+
+// Verify Premiere preference values produce the personalized names and CSS swatches used by the panel.
+function validatePremiereLabelPreferenceReading() {
+    const hostPath = path.join(sourceRoot, 'host', 'index.jsx');
+    const preferences = {
+        'BE.Prefs.LabelNames.0': 'Video',
+        'BE.Prefs.LabelColors.0': '10657886',
+        'BE.Prefs.LabelNames.1': 'Audio/Dialog',
+        'BE.Prefs.LabelColors.1': '6769408'
+    };
+    const sandbox = {
+        $: { os: 'Windows', writeln: function writeln() {} },
+        app: {
+            properties: {
+                doesPropertyExist: function doesPropertyExist(propertyName) { return Object.prototype.hasOwnProperty.call(preferences, propertyName); },
+                getProperty: function getProperty(propertyName) { return preferences[propertyName] || ''; }
+            },
+            project: { rootItem: {} }
+        },
+        JSON,
+        ProjectItemType: { BIN: 2 }
+    };
+
+    for (let index = 2; index < 16; index += 1) {
+        preferences[`BE.Prefs.LabelNames.${index}`] = `Label ${index}`;
+        preferences[`BE.Prefs.LabelColors.${index}`] = '0';
+    }
+
+    try {
+        vm.createContext(sandbox);
+        vm.runInContext(readText(hostPath), sandbox, { filename: hostPath });
+        const labels = JSON.parse(sandbox.DataBase_getPremiereLabelDefinitions()).labels;
+        if (!labels || labels.length !== 16 || labels[0].name !== 'Video' || labels[0].color !== '#a2a05e'
+            || labels[1].name !== 'Audio/Dialog' || labels[1].color !== '#674b00') {
+            failures.push('Premiere label preference reading did not preserve custom names and RGB colors.');
+        }
+    } catch (error) {
+        failures.push(`Premiere label preference validation failed: ${error.message}`);
     }
 }
 
@@ -664,6 +709,7 @@ validateTagAssignments();
 validateTagAssignmentBehavior();
 validateLabelAssignmentBehavior();
 validateLabelAssignmentIntegration();
+validatePremiereLabelPreferenceReading();
 validateScanOverflowProtection();
 validateWaveformReuse();
 validateTimelineInsertion();

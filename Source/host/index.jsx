@@ -85,6 +85,53 @@ function DataBase_selectFolder() {
     }
 }
 
+// Read one Premiere preference safely so a missing key never interrupts the panel.
+function DataBase_getPreferenceValue(propertyName) {
+    try {
+        if (!app.properties || !app.properties.doesPropertyExist(propertyName)) {
+            return '';
+        }
+        return String(app.properties.getProperty(propertyName) || '');
+    } catch (e) {
+        return '';
+    }
+}
+
+// Convert Premiere's decimal RGB preference value into a CSS color string.
+function DataBase_labelColorValueToHex(rawColorValue) {
+    var numericColor = Number(rawColorValue);
+    if (isNaN(numericColor) || numericColor < 0 || numericColor > 16777215) {
+        return '';
+    }
+
+    var hexColor = Math.floor(numericColor).toString(16);
+    while (hexColor.length < 6) {
+        hexColor = '0' + hexColor;
+    }
+    return '#' + hexColor;
+}
+
+// Return the active user's 16 Premiere label names and colors for the CEP panel.
+function DataBase_getPremiereLabelDefinitions() {
+    try {
+        var labels = [];
+        for (var labelIndex = 0; labelIndex < 16; labelIndex++) {
+            var labelName = DataBase_getPreferenceValue('BE.Prefs.LabelNames.' + labelIndex);
+            var labelColor = DataBase_labelColorValueToHex(
+                DataBase_getPreferenceValue('BE.Prefs.LabelColors.' + labelIndex)
+            );
+            labels.push({
+                id: labelIndex,
+                name: labelName,
+                color: labelColor
+            });
+        }
+        return JSON.stringify({ labels: labels });
+    } catch (e) {
+        return JSON.stringify({ error: e.toString(), labels: [] });
+    }
+}
+
 // Create or get bin by path
 // Creates nested bins as needed
 function getOrCreateBin(binPath, labelColor) {

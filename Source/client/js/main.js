@@ -1712,8 +1712,8 @@ function pdb_normalizeTagHistory(rawHistory) {
     return pdb_normalizeTags(rawHistory).slice(0, 30);
 }
 
-// Mirror Premiere's fixed label indexes with their default visible colors.
-var PDB_PREMIERE_LABELS = [
+// Keep a complete fallback palette when Premiere preferences cannot be read.
+var PDB_DEFAULT_PREMIERE_LABELS = [
     { id: 0, name: 'Violet', color: '#a78bfa' },
     { id: 1, name: 'Iris', color: '#6b9bd2' },
     { id: 2, name: 'Caribbean', color: '#37d5ae' },
@@ -1731,6 +1731,64 @@ var PDB_PREMIERE_LABELS = [
     { id: 14, name: 'Brown', color: '#995018' },
     { id: 15, name: 'Yellow', color: '#e6e65c' }
 ];
+
+// Replace this active palette with the user's Premiere preferences when the host provides them.
+var PDB_PREMIERE_LABELS = PDB_DEFAULT_PREMIERE_LABELS.slice();
+
+// Validate one label definition before allowing user preference data into the panel.
+function pdb_normalizePremiereLabelDefinition(candidate, index) {
+    const fallback = PDB_DEFAULT_PREMIERE_LABELS[index];
+    if (!fallback) {
+        return null;
+    }
+
+    const name = String((candidate && candidate.name) || '').trim() || fallback.name;
+    const rawColor = String((candidate && candidate.color) || '').trim();
+    const color = /^#[0-9a-f]{6}$/i.test(rawColor) ? rawColor : fallback.color;
+    return { id: index, name: name, color: color };
+}
+
+// Merge the host-provided user palette over the default labels, preserving a safe fallback per item.
+function pdb_applyPremiereLabelDefinitions(rawLabels) {
+    if (!Array.isArray(rawLabels) || rawLabels.length !== PDB_DEFAULT_PREMIERE_LABELS.length) {
+        return false;
+    }
+
+    const labelsById = {};
+    rawLabels.forEach((label) => {
+        const labelId = Number(label && label.id);
+        if (Number.isInteger(labelId) && labelId >= 0 && labelId < PDB_DEFAULT_PREMIERE_LABELS.length) {
+            labelsById[labelId] = label;
+        }
+    });
+
+    PDB_PREMIERE_LABELS = PDB_DEFAULT_PREMIERE_LABELS.map((fallback, index) =>
+        pdb_normalizePremiereLabelDefinition(labelsById[index], index)
+    );
+    return true;
+}
+
+// Query Premiere's active preference profile so names and swatches mirror user-defined labels.
+async function pdb_refreshPremiereLabelDefinitions() {
+    const result = await pdb_evalScript(
+        `typeof DataBase_getPremiereLabelDefinitions === 'function' ? DataBase_getPremiereLabelDefinitions() : ''`
+    );
+    if (!result || pdb_isEvalScriptError(result)) {
+        return false;
+    }
+
+    try {
+        const payload = JSON.parse(result);
+        const didApply = !payload.error && pdb_applyPremiereLabelDefinitions(payload.labels);
+        if (didApply) {
+            renderFiles();
+        }
+        return didApply;
+    } catch (error) {
+        console.warn('Unable to read Premiere label preferences:', error.message);
+        return false;
+    }
+}
 
 // Return a supported Premiere label index, or null when no explicit label is set.
 function pdb_normalizeLabelColor(rawLabelColor) {
@@ -5489,12 +5547,15 @@ function pdb_renderLabelPalette(selectedLabelColor) {
 }
 
 // Open the label palette for one folder or for the current multi-file selection.
-function pdb_openAssignLabelModal() {
+async function pdb_openAssignLabelModal() {
     const menu = document.getElementById('contextMenu');
     pendingLabelAssignmentTargets = pdb_getContextAssignmentTargets(menu);
     if (!pendingLabelAssignmentTargets.length) {
         return;
     }
+
+    // Refresh on every opening so label edits made in Premiere are reflected immediately.
+    await pdb_refreshPremiereLabelDefinitions();
 
     const isFolderAssignment = pendingLabelAssignmentTargets.length === 1 && pendingLabelAssignmentTargets[0].sourceType === 'folder';
     const currentLabels = pdb_getCurrentLabelAssignments(pendingLabelAssignmentTargets);
@@ -5678,6 +5739,8 @@ function init() {
     pdb_ensureHostBridgeReady().then((hostStatus) => {
         if (hostStatus.ready) {
             console.log('Premiere host bridge ready');
+            // Synchronize the initial panel swatches with the active Premiere preference profile.
+            pdb_refreshPremiereLabelDefinitions();
         } else {
             console.error('Premiere host bridge unavailable:', JSON.stringify(hostStatus));
         }
