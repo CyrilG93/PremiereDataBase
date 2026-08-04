@@ -177,7 +177,7 @@ A powerful media database browser extension for Adobe Premiere Pro. Organize, se
 3. Click the **Add to DB** button in the extension toolbar
 4. The items will be copied to that database, creating folders that match your bin structure
 
-### Managing Mdeia
+### Managing Media
 
 - **Favorites**: Click the ⭐ icon to mark files. Right-click for context menu options.
 - **Context Menu**: Right-click files/folders to Open in Explorer, Delete, Import Folder, assign a Premiere destination, or add searchable tags.
