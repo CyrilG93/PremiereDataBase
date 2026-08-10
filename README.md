@@ -2,7 +2,7 @@
 
 A powerful media database browser extension for Adobe Premiere Pro. Organize, search, and import media files from one or more database folders directly into your Premiere Pro projects.
 
-![Version](https://img.shields.io/badge/version-1.9.9-blue)
+![Version](https://img.shields.io/badge/version-1.10.0-blue)
 ![Premiere Pro](https://img.shields.io/badge/Premiere%20Pro-2023%2B-purple)
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)
 
@@ -113,10 +113,10 @@ A powerful media database browser extension for Adobe Premiere Pro. Organize, se
 
 1. Download or clone this repository
 2. Open Terminal
-3. **Easiest method (recommended):** drag and drop `install_macos.sh` (inside the `Source` folder) into the Terminal window, then press Enter
-4. **Manual method (command line):** navigate to the `Source` folder and run:
+3. **Easiest method (recommended):** drag and drop `install_macos.sh` into the Terminal window, then press Enter
+4. **Manual method (command line):** navigate to the extension folder and run:
    ```bash
-   cd /path/to/PremiereDataBase/Source
+   cd /path/to/PremiereDataBase
    chmod +x install_macos.sh
    ./install_macos.sh
    ```
@@ -231,6 +231,12 @@ A powerful media database browser extension for Adobe Premiere Pro. Organize, se
 4. Restart Premiere Pro and reinstall the extension if the debug log reports that the Premiere host bridge is unavailable
 
 ## 📝 Changelog
+
+### v1.10.0 (2026-08-10)
+- **Improvement**: The extension files and installers are now directly at the root of the download, for a simpler installation.
+- **Improvement**: Adding individually selected Premiere clips now places them directly in the currently open Data Base folder; selected Premiere bins still keep their folder structure.
+- **Fix**: Unassigned labels no longer display or apply a color during import.
+- **Fix**: Label color dots now match the names and colors configured in Premiere Pro.
 
 ### v1.9.5 (2026-08-04)
 - **New Feature**: Assign Premiere label colors to files and folders from the right-click menu; folder labels are inherited by their contents and applied during import.

@@ -5,7 +5,7 @@ EXTENSION_NAME="com.database.premiere"
 SOURCE_DIR="$(dirname "$0")"
 SPELLBOOK_INSTALL_ENABLED=false
 
-# Get the parent directory (Source folder)
+# Resolve the root extension directory.
 cd "$SOURCE_DIR"
 SOURCE_DIR=$(pwd)
 

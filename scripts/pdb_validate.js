@@ -5,11 +5,11 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-// Resolve all paths relative to the Source directory.
+// Resolve all paths relative to the extension root directory.
 const sourceRoot = path.resolve(__dirname, '..');
 const packageJsonPath = path.join(sourceRoot, 'package.json');
 const manifestPath = path.join(sourceRoot, 'CSXS', 'manifest.xml');
-const readmePath = path.resolve(sourceRoot, '..', 'README.md');
+const readmePath = path.join(sourceRoot, 'README.md');
 const macInstallerPath = path.join(sourceRoot, 'install_macos.sh');
 const filesToParse = [
     path.join(sourceRoot, 'client', 'js', 'main.js'),
