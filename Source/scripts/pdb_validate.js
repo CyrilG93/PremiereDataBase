@@ -280,6 +280,42 @@ function validateImportFolderAssignments() {
     });
 }
 
+// Verify Add to DB resolves the folder currently shown in the database browser.
+function validateAddToDatabaseCurrentFolder() {
+    const clientPath = path.join(sourceRoot, 'client', 'js', 'main.js');
+    const panelWindow = {};
+    const sandbox = {
+        window: panelWindow,
+        document: {
+            readyState: 'loading',
+            getElementById: function getElementById() { return null; },
+            addEventListener: function addEventListener() {}
+        },
+        console: { log: function log() {}, warn: function warn() {}, error: function error() {} },
+        require,
+        setTimeout: function setTimeout() { return 0; },
+        clearTimeout: function clearTimeout() {},
+        localStorage: { getItem: function getItem() { return null; }, setItem: function setItem() {} },
+        CSS: { escape: function escape(value) { return value; } },
+        JSON, Map, Set, Date, Math, String, Number, Array, Object, RegExp, Error
+    };
+    panelWindow.window = panelWindow;
+
+    try {
+        vm.createContext(sandbox);
+        vm.runInContext(readText(clientPath), sandbox, { filename: clientPath });
+        sandbox.settings = { databaseRoots: [{ id: 'root-a', name: 'Database', path: '/Database' }] };
+        sandbox.currentDatabaseId = 'root-a';
+        sandbox.currentPath = 'Elements/Audio';
+
+        if (sandbox.pdb_getCurrentDatabaseFolder() !== path.join('/Database', 'Elements/Audio')) {
+            failures.push('Add to DB does not target the folder currently open in the database browser.');
+        }
+    } catch (error) {
+        failures.push(`Add to DB current-folder validation failed: ${error.message}`);
+    }
+}
+
 // Keep searchable file and folder tags wired into persistent settings and the context menu.
 function validateTagAssignments() {
     const clientSource = readText(path.join(sourceRoot, 'client', 'js', 'main.js'));
@@ -705,6 +741,7 @@ validatePlaybackVolumeControl();
 validatePercentPathImport();
 validateImportBridgeRecovery();
 validateImportFolderAssignments();
+validateAddToDatabaseCurrentFolder();
 validateTagAssignments();
 validateTagAssignmentBehavior();
 validateLabelAssignmentBehavior();

@@ -1991,6 +1991,17 @@ function pdb_getActiveDatabaseRoot() {
     return null;
 }
 
+// Resolve the exact filesystem folder currently displayed as the Add to DB destination.
+function pdb_getCurrentDatabaseFolder() {
+    const activeDatabaseRoot = pdb_getActiveDatabaseRoot();
+    if (!activeDatabaseRoot) {
+        return null;
+    }
+
+    // currentPath is a database-relative path maintained by the navigation helpers.
+    return pdb_path.join(activeDatabaseRoot.path, currentPath || '');
+}
+
 // Resolve the root that should be displayed when only one database is configured.
 function pdb_getVisibleDatabaseId() {
     if (currentDatabaseId) {
@@ -2226,10 +2237,10 @@ function changeLanguage(lang) {
 }
 
 function addToDatabase() {
-    const activeDatabaseRoot = pdb_getActiveDatabaseRoot();
+    const targetDatabaseFolder = pdb_getCurrentDatabaseFolder();
 
     // Force the user to choose the target database when several roots exist.
-    if (!activeDatabaseRoot) {
+    if (!targetDatabaseFolder) {
         showStatus(pdb_hasConfiguredDatabases() ? t('status.selectDatabaseForAdd') : t('empty.configureDatabase'), 'error');
         return;
     }
@@ -2267,10 +2278,11 @@ function addToDatabase() {
 
             showProgress(t('status.importing')); // Reuse importing message or add "Copying..."
 
+            // Keep Premiere bin hierarchy below the folder currently open in the database.
             const filesToCopy = items.map(item => ({
                 name: item.name,
                 source: item.path,
-                destination: activeDatabaseRoot.path + '/' + (item.binPath ? item.binPath + '/' : '') + item.name
+                destination: pdb_path.join(targetDatabaseFolder, item.binPath || '', item.name)
             }));
 
             // Execute copy
