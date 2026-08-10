@@ -2,7 +2,7 @@
 
 A powerful media database browser extension for Adobe Premiere Pro. Organize, search, and import media files from one or more database folders directly into your Premiere Pro projects.
 
-![Version](https://img.shields.io/badge/version-1.9.6-blue)
+![Version](https://img.shields.io/badge/version-1.9.7-blue)
 ![Premiere Pro](https://img.shields.io/badge/Premiere%20Pro-2023%2B-purple)
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)
 
@@ -59,8 +59,8 @@ A powerful media database browser extension for Adobe Premiere Pro. Organize, se
 
 ### 📤 Add to Database (Export from Premiere)
 - **Export from Project Panel**: Select bins or items in Premiere Pro and click "Add to DB"
-- **Current Folder Target**: Copies the selected media into the folder currently open in Data Base
-- **Preserves Bin Structure**: Replicates your Premiere Pro bin hierarchy as folders in your database
+- **Current Folder Target**: Copies individually selected media directly into the folder currently open in Data Base
+- **Preserves Selected Bin Structure**: Selecting a Premiere Pro bin replicates its hierarchy as folders in your database
 - **Recursive**: Handles nested bins and all contained media
 - **Smart Path Resolution**: Accurately maps `Bin/SubBin/Item` to `Folder/SubFolder/File`
 
@@ -176,7 +176,7 @@ A powerful media database browser extension for Adobe Premiere Pro. Organize, se
 1. Select one or more items (clips or bins) in the Premiere Pro Project Panel
 2. Open the exact database folder that should receive those items
 3. Click the **Add to DB** button in the extension toolbar
-4. The items will be copied there, preserving any selected Premiere bin structure below that folder
+4. Individually selected clips are copied directly there; selected Premiere bins keep their folder structure below it
 
 ### Managing Media
 

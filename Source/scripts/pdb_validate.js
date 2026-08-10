@@ -316,6 +316,51 @@ function validateAddToDatabaseCurrentFolder() {
     }
 }
 
+// Verify direct Premiere clips stay flat while selected Premiere bins keep their hierarchy.
+function validateAddToDatabaseSelectionStructure() {
+    const hostPath = path.join(sourceRoot, 'host', 'index.jsx');
+    const directClip = {
+        type: 1,
+        name: 'Episode 13.mp3',
+        treePath: '/Project/AUDIO/Episode 13.mp3',
+        getMediaPath: function getMediaPath() { return '/media/Episode 13.mp3'; }
+    };
+    const binClip = {
+        type: 1,
+        name: 'Logo Richelet.jpg',
+        treePath: '/Project/ELEMENTS/Richelet/Logo Richelet.jpg',
+        getMediaPath: function getMediaPath() { return '/media/Logo Richelet.jpg'; }
+    };
+    const selectedBin = {
+        type: 2,
+        name: 'ELEMENTS',
+        children: { numItems: 1, 0: binClip }
+    };
+    const sandbox = {
+        $: { os: 'Macintosh', writeln: function writeln() {} },
+        app: {
+            project: {
+                rootItem: {},
+                getSelection: function getSelection() { return [directClip, selectedBin]; }
+            }
+        },
+        JSON,
+        ProjectItemType: { CLIP: 1, BIN: 2, FILE: 3 }
+    };
+
+    try {
+        vm.createContext(sandbox);
+        vm.runInContext(readText(hostPath), sandbox, { filename: hostPath });
+        const selectedItems = JSON.parse(sandbox.getSelectedProjectItems());
+
+        if (selectedItems.length !== 2 || selectedItems[0].binPath !== '' || selectedItems[1].binPath !== 'ELEMENTS/Richelet') {
+            failures.push('Add to DB does not distinguish direct Premiere clips from selected bins.');
+        }
+    } catch (error) {
+        failures.push(`Add to DB selection-structure validation failed: ${error.message}`);
+    }
+}
+
 // Keep searchable file and folder tags wired into persistent settings and the context menu.
 function validateTagAssignments() {
     const clientSource = readText(path.join(sourceRoot, 'client', 'js', 'main.js'));
@@ -742,6 +787,7 @@ validatePercentPathImport();
 validateImportBridgeRecovery();
 validateImportFolderAssignments();
 validateAddToDatabaseCurrentFolder();
+validateAddToDatabaseSelectionStructure();
 validateTagAssignments();
 validateTagAssignmentBehavior();
 validateLabelAssignmentBehavior();

@@ -804,17 +804,19 @@ function getSelectedProjectItems() {
             return path;
         }
 
-        function processItem(item) {
+        // Preserve a bin structure only when the user selected a Premiere bin.
+        function processItem(item, preserveBinPath) {
             if (!item) return;
 
             if (item.type === ProjectItemType.BIN) {
                 for (var i = 0; i < item.children.numItems; i++) {
-                    processItem(item.children[i]);
+                    processItem(item.children[i], true);
                 }
             } else if (item.type === ProjectItemType.CLIP || item.type === ProjectItemType.FILE) {
                 var mediaPath = item.getMediaPath();
                 if (mediaPath && mediaPath.length > 0) {
-                    var binPath = getBinPath(item);
+                    // A directly selected clip belongs directly in the open database folder.
+                    var binPath = preserveBinPath ? getBinPath(item) : '';
 
                     items.push({
                         name: item.name,
@@ -826,7 +828,7 @@ function getSelectedProjectItems() {
         }
 
         for (var i = 0; i < selection.length; i++) {
-            processItem(selection[i]);
+            processItem(selection[i], selection[i].type === ProjectItemType.BIN);
         }
 
         return JSON.stringify(items);
