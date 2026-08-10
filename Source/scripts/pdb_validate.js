@@ -610,9 +610,9 @@ function validatePremiereLabelPreferenceReading() {
         vm.createContext(sandbox);
         vm.runInContext(readText(hostPath), sandbox, { filename: hostPath });
         const labels = JSON.parse(sandbox.DataBase_getPremiereLabelDefinitions()).labels;
-        if (!labels || labels.length !== 16 || labels[0].name !== 'Video' || labels[0].color !== '#a2a05e'
-            || labels[1].name !== 'Audio/Dialog' || labels[1].color !== '#674b00') {
-            failures.push('Premiere label preference reading did not preserve custom names and RGB colors.');
+        if (!labels || labels.length !== 16 || labels[0].name !== 'Video' || labels[0].color !== '#5ea0a2'
+            || labels[1].name !== 'Audio/Dialog' || labels[1].color !== '#004b67') {
+            failures.push('Premiere label preference reading did not convert BGR preferences to matching CSS RGB colors.');
         }
     } catch (error) {
         failures.push(`Premiere label preference validation failed: ${error.message}`);

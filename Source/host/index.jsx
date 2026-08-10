@@ -97,18 +97,27 @@ function DataBase_getPreferenceValue(propertyName) {
     }
 }
 
-// Convert Premiere's decimal RGB preference value into a CSS color string.
+// Convert Premiere's decimal BGR preference value into a CSS RGB color string.
 function DataBase_labelColorValueToHex(rawColorValue) {
     var numericColor = Number(rawColorValue);
     if (isNaN(numericColor) || numericColor < 0 || numericColor > 16777215) {
         return '';
     }
 
-    var hexColor = Math.floor(numericColor).toString(16);
-    while (hexColor.length < 6) {
-        hexColor = '0' + hexColor;
+    // Premiere serializes label colors as BGR, while CSS expects RGB.
+    var red = Math.floor(numericColor) & 255;
+    var green = (Math.floor(numericColor) >> 8) & 255;
+    var blue = (Math.floor(numericColor) >> 16) & 255;
+    var components = [red, green, blue];
+
+    for (var i = 0; i < components.length; i++) {
+        components[i] = components[i].toString(16);
+        if (components[i].length < 2) {
+            components[i] = '0' + components[i];
+        }
     }
-    return '#' + hexColor;
+
+    return '#' + components.join('');
 }
 
 // Return the active user's 16 Premiere label names and colors for the CEP panel.
