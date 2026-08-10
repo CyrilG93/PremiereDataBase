@@ -502,14 +502,45 @@ function validateLabelAssignmentBehavior() {
         sandbox.settings = { labelAssignments: normalized, showLabelSwatches: false };
         const fileLabel = sandbox.pdb_getAssignedLabelColor({ rootId: 'root-a', path: '/media/clip.mov', folderPath: 'clips/sub' });
         const folderLabel = sandbox.pdb_getAssignedLabelColorForFolder('root-a', 'clips/sub/nested');
+        const unassignedLabel = sandbox.pdb_getPremiereLabel(null);
 
         if (normalized.length !== 3 || fileLabel !== 6 || folderLabel !== 9
             || defaultVisibilitySettings.showLabelSwatches !== false
-            || !sandbox.pdb_getPremiereLabel(5) || sandbox.pdb_getPremiereLabel(16) !== null) {
+            || !sandbox.pdb_getPremiereLabel(5) || sandbox.pdb_getPremiereLabel(16) !== null || unassignedLabel !== null) {
             failures.push('Label assignment normalization or inheritance did not preserve Premiere label indexes.');
         }
     } catch (error) {
         failures.push(`Label assignment behavior validation failed: ${error.message}`);
+    }
+}
+
+// Verify an unassigned label never becomes Premiere's label index 0 during import.
+function validateUnassignedLabelDoesNotApply() {
+    const hostPath = path.join(sourceRoot, 'host', 'index.jsx');
+    const appliedLabels = [];
+    const sandbox = {
+        $: { os: 'Macintosh', writeln: function writeln() {} },
+        app: { project: { rootItem: {} } },
+        JSON,
+        ProjectItemType: { BIN: 2 }
+    };
+    const projectItem = {
+        setColorLabel: function setColorLabel(labelIndex) {
+            appliedLabels.push(labelIndex);
+            return 0;
+        }
+    };
+
+    try {
+        vm.createContext(sandbox);
+        vm.runInContext(readText(hostPath), sandbox, { filename: hostPath });
+        const result = sandbox.DataBase_applyProjectItemLabel(projectItem, null, 'unassigned media');
+
+        if (result !== false || appliedLabels.length !== 0) {
+            failures.push('An unassigned label was converted into a Premiere color label during import.');
+        }
+    } catch (error) {
+        failures.push(`Unassigned label validation failed: ${error.message}`);
     }
 }
 
@@ -792,6 +823,7 @@ validateTagAssignments();
 validateTagAssignmentBehavior();
 validateLabelAssignmentBehavior();
 validateLabelAssignmentIntegration();
+validateUnassignedLabelDoesNotApply();
 validatePremiereLabelPreferenceReading();
 validateScanOverflowProtection();
 validateWaveformReuse();

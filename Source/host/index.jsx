@@ -182,8 +182,13 @@ function getOrCreateBin(binPath, labelColor) {
 
 // Apply one of Premiere's fixed color-label indexes without allowing label errors to block an import.
 function DataBase_applyProjectItemLabel(projectItem, labelColor, itemDescription) {
+    // Do not coerce an unassigned label into Premiere's real label index 0.
+    if (!projectItem || labelColor === null || typeof labelColor === 'undefined' || String(labelColor).replace(/^\s+|\s+$/g, '') === '') {
+        return false;
+    }
+
     var numericLabelColor = Number(labelColor);
-    if (!projectItem || isNaN(numericLabelColor) || numericLabelColor < 0 || numericLabelColor > 15) {
+    if (isNaN(numericLabelColor) || numericLabelColor < 0 || numericLabelColor > 15) {
         return false;
     }
 

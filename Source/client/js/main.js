@@ -1792,6 +1792,11 @@ async function pdb_refreshPremiereLabelDefinitions() {
 
 // Return a supported Premiere label index, or null when no explicit label is set.
 function pdb_normalizeLabelColor(rawLabelColor) {
+    // Keep an unassigned label empty instead of coercing null to Premiere label index 0.
+    if (rawLabelColor === null || typeof rawLabelColor === 'undefined' || String(rawLabelColor).replace(/^\s+|\s+$/g, '') === '') {
+        return null;
+    }
+
     const labelColor = Number(rawLabelColor);
     return Number.isInteger(labelColor) && labelColor >= 0 && labelColor < PDB_PREMIERE_LABELS.length
         ? labelColor

@@ -2,7 +2,7 @@
 
 A powerful media database browser extension for Adobe Premiere Pro. Organize, search, and import media files from one or more database folders directly into your Premiere Pro projects.
 
-![Version](https://img.shields.io/badge/version-1.9.7-blue)
+![Version](https://img.shields.io/badge/version-1.9.8-blue)
 ![Premiere Pro](https://img.shields.io/badge/Premiere%20Pro-2023%2B-purple)
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)
 
@@ -21,7 +21,7 @@ A powerful media database browser extension for Adobe Premiere Pro. Organize, se
 - **Type filters** - Filter by Video, Audio, or Image (can select multiple)
 - **Favorites** - Mark files with a star and filter to show only favorites
 - **Custom tags** - Add one or more reusable keywords to a file, a selection, or a folder; folder tags also find all media inside
-- **Premiere label colors** - Right-click a file or folder to assign a label color; the list mirrors your Premiere label names and colors, folder labels are inherited by their contents, and color dots can be enabled in Settings
+- **Premiere label colors** - Right-click a file or folder to assign a label color; the list mirrors your Premiere label names and colors, folder labels are inherited by their contents, and unassigned items show no color dot or imported label
 - Smart file type detection based on extensions
 
 ### 📋 Display Modes
