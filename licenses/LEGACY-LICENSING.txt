@@ -1,0 +1,18 @@
+HISTORICAL LICENSING — Data Base
+
+Last pre-transition development version: 1.10.0
+Baseline Git commit: 9f4a8a2e74bfc16f368abd5ff3ffe044ac7dc203
+Previous declaration: ISC
+
+The root package.json and package-lock.json at the baseline commit declared:
+
+"license": "ISC"
+
+The CyrilPlugin proprietary terms introduced for development version 1.10.1
+do not revoke permissions already granted under the preceding terms.
+Pre-transition material remains subject to its applicable earlier permissions.
+New original material first published after this baseline is covered by the
+current proprietary licence, unless expressly licensed otherwise.
+Third-party code and its licence notices remain governed by their own terms.
+This historical record does not create a new retroactive licence grant.
+The baseline commit is available in this repository's Git history.

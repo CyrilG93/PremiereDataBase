@@ -1148,7 +1148,7 @@ var pdb_https = require('https');
 
 // UPDATE SYSTEM CONSTANTS
 var GITHUB_REPO = 'CyrilG93/PremiereDataBase';
-var CURRENT_VERSION = '1.0.0'; // Will be updated from manifest
+var CURRENT_VERSION = '1.10.1'; // Will be updated from manifest
 var PRODUCT_PAGE_URL = 'https://www.cyrilplugin.com/data-base';
 var PDB_EVALSCRIPT_ERROR = 'EvalScript error.';
 var PDB_DIRECT_IMPORT_MAX_COMMAND_LENGTH = 12000;

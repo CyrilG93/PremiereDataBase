@@ -55,6 +55,9 @@ xcopy /E /I /Y "%SOURCE_DIR%host" "%CEP_DIR%\%EXTENSION_NAME%\host" >nul
 
 :: Copy package.json
 copy /Y "%SOURCE_DIR%package.json" "%CEP_DIR%\%EXTENSION_NAME%\" >nul
+:: // Preserve current and historical licence notices in the installed extension.
+copy /Y "%SOURCE_DIR%LICENSE.txt" "%CEP_DIR%\%EXTENSION_NAME%\" >nul
+xcopy /E /I /Y "%SOURCE_DIR%licenses" "%CEP_DIR%\%EXTENSION_NAME%\licenses" >nul
 
 :: Keep this block for future reactivation of Spellbook integration.
 if /I "%SPELLBOOK_INSTALL_ENABLED%"=="true" (

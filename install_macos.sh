@@ -36,6 +36,9 @@ cp -R "$SOURCE_DIR/CSXS" "$CEP_DIR/$EXTENSION_NAME/"
 cp -R "$SOURCE_DIR/client" "$CEP_DIR/$EXTENSION_NAME/"
 cp -R "$SOURCE_DIR/host" "$CEP_DIR/$EXTENSION_NAME/"
 cp "$SOURCE_DIR/package.json" "$CEP_DIR/$EXTENSION_NAME/"
+# // Preserve current and historical licence notices in the installed extension.
+cp "$SOURCE_DIR/LICENSE.txt" "$CEP_DIR/$EXTENSION_NAME/"
+cp -R "$SOURCE_DIR/licenses" "$CEP_DIR/$EXTENSION_NAME/"
 cp "$SOURCE_DIR/.debug" "$CEP_DIR/$EXTENSION_NAME/"
 
 # Keep this path for future reactivation of Spellbook integration.

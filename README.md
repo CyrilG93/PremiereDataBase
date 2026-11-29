@@ -2,7 +2,7 @@
 
 A powerful media database browser extension for Adobe Premiere Pro. Organize, search, and import media files from one or more database folders directly into your Premiere Pro projects.
 
-![Version](https://img.shields.io/badge/version-1.10.0-blue)
+![Version](https://img.shields.io/badge/version-1.10.1-blue)
 ![Premiere Pro](https://img.shields.io/badge/Premiere%20Pro-2023%2B-purple)
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)
 
@@ -229,6 +229,18 @@ A powerful media database browser extension for Adobe Premiere Pro. Organize, se
 2. Enable Debug Mode in the extension settings and retry the import
 3. Ensure you have write permissions to the project folder (if consolidate is enabled)
 4. Restart Premiere Pro and reinstall the extension if the debug log reports that the Premiere host bridge is unavailable
+
+## Licence
+
+Copyright © 2026 CyrilPlugin. All rights reserved.
+
+Starting with development version 1.10.1, new original contributions are covered
+by the CyrilPlugin proprietary licence. Authorised personal and commercial use
+is permitted; redistribution, resale and distribution of renamed copies require
+written permission, subject to mandatory legal rights and existing permissions.
+Earlier ISC permissions and third-party licences remain unaffected.
+See [LICENSE.txt](LICENSE.txt) for the English/French terms and
+[historical licensing](licenses/LEGACY-LICENSING.txt) for the transition details.
 
 ## 📝 Changelog
 
